@@ -168,7 +168,8 @@ function regulatedHtml(commodity) {
       <summary>${esc(t("regulatedTitle"))}</summary>
       <p class="hint">${esc(t("regulatedHint", { years: years.length ? `${years[0]}–${years.at(-1)}` : "–" }))}</p>
       <label class="field" for="rg-distributor">${esc(t("distributor"))}</label>
-      <select id="rg-distributor" name="rg-distributor"><option value="">–</option>${DISTRIBUTORS[commodity].map((d) => `<option value="${d.id}" ${d.id === chosen ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>
+      <p class="hint">${esc(t("distributorHint"))}</p>
+      <select id="rg-distributor" name="rg-distributor"><option value="">–</option>${DISTRIBUTORS[commodity].map((d) => `<option value="${d.id}" ${d.id === chosen ? "selected" : ""}>${esc(d.name)} – ${esc(t(d.hint))}</option>`).join("")}</select>
       ${
         commodity === "electricity"
           ? `${field("vt", t("regulatedSupplierVt"), `${cur()}/MWh`)}<div data-rg-nt>${field("nt", t("regulatedSupplierNt"), `${cur()}/MWh`)}</div>`

@@ -6,16 +6,18 @@
 import { REGULATED_ELECTRICITY } from "./regulated-electricity.js";
 import { REGULATED_GAS } from "./regulated-gas.js";
 
+// The distribution companies, named with the region they cover and the old name people still know; the
+// distributor is given by the address, whoever the supplier is. hint is an i18n key.
 export const DISTRIBUTORS = {
   electricity: [
-    { id: "cez", name: "ČEZ Distribuce" },
-    { id: "egd", name: "EG.D" },
-    { id: "pre", name: "PREdistribuce" },
+    { id: "cez", name: "ČEZ Distribuce", hint: "dist.cez" },
+    { id: "egd", name: "EG.D", hint: "dist.egd" },
+    { id: "pre", name: "PREdistribuce", hint: "dist.pre" },
   ],
   gas: [
-    { id: "gasnet", name: "GasNet" },
-    { id: "egd", name: "EG.D" },
-    { id: "ppd", name: "Pražská plynárenská Distribuce" },
+    { id: "gasnet", name: "GasNet", hint: "dist.gasnet" },
+    { id: "egd", name: "EG.D / Gas Distribution", hint: "dist.egdGas" },
+    { id: "ppd", name: "Pražská plynárenská Distribuce", hint: "dist.ppd" },
   ],
 };
 
