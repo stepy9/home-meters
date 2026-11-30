@@ -40,6 +40,8 @@ export const defaultConfig = () => ({
   goals: { electricity: { usage: null, cost: null }, gas: { usage: null, cost: null }, water: { usage: null, cost: null } },
   // kg CO2 per kWh of electricity; null takes the default.
   co2Electricity: null,
+  // The distribution company per commodity (an id of regulated.js DISTRIBUTORS), for the regulated part of prices.
+  distributor: { electricity: "", gas: "" },
   updatedAt: 0,
 });
 export const emptyState = () => ({ version: DATA_VERSION, readings: {}, suppliers: {}, prices: {}, offers: {}, upgrades: {}, bills: {}, config: defaultConfig() });
@@ -128,6 +130,7 @@ export function normalizeState(raw) {
   if (c.house) state.config.house = { area: positive(c.house.area), people: positive(c.house.people), children: positive(c.house.children) };
   for (const k of COMMODITIES) state.config.goals[k] = { usage: positive(c.goals?.[k]?.usage), cost: positive(c.goals?.[k]?.cost) };
   state.config.co2Electricity = positive(c.co2Electricity);
+  for (const k of ["electricity", "gas"]) if (typeof c.distributor?.[k] === "string") state.config.distributor[k] = text(c.distributor[k], 20);
   if (isNumber(c.updatedAt)) state.config.updatedAt = c.updatedAt;
   return state;
 }
@@ -177,6 +180,7 @@ export function setConfig(state, changes, now = Date.now()) {
   config.billingMonths = { ...state.config.billingMonths, ...changes.billingMonths };
   config.billingSkipsAdvance = { ...state.config.billingSkipsAdvance, ...changes.billingSkipsAdvance };
   config.house = { ...state.config.house, ...changes.house };
+  config.distributor = { ...state.config.distributor, ...changes.distributor };
   config.goals = Object.fromEntries(COMMODITIES.map((k) => [k, { ...state.config.goals?.[k], ...changes.goals?.[k] }]));
   return { ...state, config: { ...config, updatedAt: now } };
 }

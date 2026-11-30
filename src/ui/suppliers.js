@@ -18,6 +18,8 @@ import {
   supplierAt,
   suppliersOf,
 } from "../data.js";
+import { compareOffers } from "../costs.js";
+import { DISTRIBUTORS, electricityPrice, gasPrice, regulatedYears } from "../regulated.js";
 import { fmtDate, fmtMonth, lang, t, cur } from "../i18n.js";
 import { getState, update } from "../store.js";
 import { esc, parseNumber, toast } from "./dom.js";
@@ -144,6 +146,86 @@ function bindMwh(form) {
   });
 }
 
+// The yearly use from the last twelve months with readings (fewer scaled up to a year), in MWh; null without any.
+function annualMWh(commodity) {
+  const { months, usage } = compareOffers(getState(), commodity, currentMonth());
+  return months ? (usage / months) * 12 / 1000 : null;
+}
+
+// A calculator in the price form: the supplier's own price (as its price list quotes it, without VAT) plus the
+// regulated part from the ERÚ table gives the price per kWh and the fixed fees, filled into the fields below.
+function regulatedHtml(commodity) {
+  const years = regulatedYears(commodity);
+  const chosen = getState().config.distributor?.[commodity] ?? "";
+  const field = (name, label, unit) => `
+    <div class="price-field">
+      <label class="field" for="rg-${name}">${esc(label)}</label>
+      <div class="meter-input"><input type="text" inputmode="decimal" id="rg-${name}" name="rg-${name}" /><span class="unit">${esc(unit)}</span></div>
+    </div>`;
+  const use = commodity === "gas" ? annualMWh("gas") : null;
+  return `
+    <details class="regulated" id="regulated">
+      <summary>${esc(t("regulatedTitle"))}</summary>
+      <p class="hint">${esc(t("regulatedHint", { years: years.length ? `${years[0]}–${years.at(-1)}` : "–" }))}</p>
+      <label class="field" for="rg-distributor">${esc(t("distributor"))}</label>
+      <select id="rg-distributor" name="rg-distributor"><option value="">–</option>${DISTRIBUTORS[commodity].map((d) => `<option value="${d.id}" ${d.id === chosen ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>
+      ${
+        commodity === "electricity"
+          ? `${field("vt", t("regulatedSupplierVt"), `${cur()}/MWh`)}<div data-rg-nt>${field("nt", t("regulatedSupplierNt"), `${cur()}/MWh`)}</div>`
+          : field("vt", t("regulatedSupplierGas"), `${cur()}/MWh`)
+      }
+      ${field("monthly", t("regulatedSupplierMonthly"), t("kcPerMonth"))}
+      ${commodity === "gas" ? `<p class="hint">${esc(use == null ? t("regulatedNoUse") : t("regulatedUse", { mwh: fmtNumber(use, 1) }))}</p>` : ""}
+      <p class="warn" id="rg-error" hidden></p>
+      <p class="hint" id="rg-result" hidden></p>
+      <div class="btn-row"><button type="button" class="btn small" id="rg-fill">${esc(t("regulatedFill"))}</button></div>
+    </details>`;
+}
+
+const fmtNumber = (v, digits = 2) => new Intl.NumberFormat(lang === "cs" ? "cs-CZ" : "en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+
+function bindRegulated(form, commodity) {
+  const box = form.querySelector("#regulated");
+  if (!box) return;
+  const tariffSelect = form.querySelector("#pr-tariff");
+  const syncNt = () => {
+    const nt = box.querySelector("[data-rg-nt]");
+    if (nt) nt.hidden = !isTwoTariff(tariffSelect?.value);
+  };
+  syncNt();
+  tariffSelect?.addEventListener("change", syncNt);
+  box.querySelector("#rg-fill").addEventListener("click", () => {
+    const show = errorShower(form, "#rg-error");
+    const result = box.querySelector("#rg-result");
+    result.hidden = true;
+    const data = new FormData(form);
+    const distributor = data.get("rg-distributor");
+    if (!distributor) return show("regulatedNoDistributor");
+    const num = (name) => parseNumber(data.get(name) ?? "");
+    const vt = num("rg-vt");
+    const nt = num("rg-nt");
+    const monthly = num("rg-monthly") ?? 0;
+    if (vt == null || [vt, nt, monthly].some((v) => Number.isNaN(v) || v < 0)) return show("regulatedNoSupplierPrice");
+    const year = Number(data.get("fromYear"));
+    const price =
+      commodity === "electricity"
+        ? electricityPrice({ year, month: Number(data.get("fromMonth")), distributor, tariff: data.get("tariff"), breaker: data.get("breaker"), supplier: { vt, nt, monthly }, annualMWh: annualMWh("electricity") })
+        : gasPrice({ year, distributor, supplier: { perMWh: vt, monthly }, annualMWh: annualMWh("gas") });
+    if (price.error) return show(`regulatedError.${price.error}`);
+    const set = (name, value) => {
+      const input = form.querySelector(`#pr-${name}`);
+      if (!input || value == null) return;
+      input.value = String(Math.round(value * 10000) / 10000).replace(".", lang === "cs" ? "," : ".");
+      input.dispatchEvent(new Event("input"));
+    };
+    set("unit", price.unit);
+    set("unitNt", price.unitNt);
+    set("monthly", Math.round(price.monthly * 100) / 100);
+    result.textContent = t("regulatedDone", { year });
+    result.hidden = false;
+  });
+}
+
 function priceFormHtml(supplier, p) {
   const c = supplier.commodity;
   const from = p?.from ?? (pricesOf(getState(), supplier.id).length ? currentMonth() : supplier.from);
@@ -169,6 +251,7 @@ function priceFormHtml(supplier, p) {
       <label class="field">${esc(t("priceFrom"))}</label>
       ${fromSelects(from)}
       ${fields}
+      ${c === "water" ? "" : regulatedHtml(c)}
       ${numberField("monthly", t("priceMonthly"), last?.monthly, t("kcPerMonth"))}
       ${numberField("advance", t("advance"), last?.advance, c === "water" ? cur() : t("kcPerMonth"))}
       ${
@@ -328,6 +411,7 @@ function bindPriceForm(root, rerender) {
   };
   syncTariff();
   bindMwh(form);
+  bindRegulated(form, supplier.commodity);
   tariffSelect?.addEventListener("change", syncTariff);
   form.querySelector("#pr-cancel").addEventListener("click", () => {
     editingPrice = null;
@@ -355,8 +439,14 @@ function bindPriceForm(root, rerender) {
       advancePeriod: data.get("advancePeriod") ?? "month",
       ...values,
     };
+    // The distributor picked in the calculator is remembered for the next price list.
+    const distributor = data.get("rg-distributor");
+    const commodity = supplier.commodity;
     editingPrice = null;
-    update((state) => setPrice(state, fields));
+    update((state) => {
+      const next = setPrice(state, fields);
+      return distributor && distributor !== state.config.distributor?.[commodity] ? setConfig(next, { distributor: { [commodity]: distributor } }) : next;
+    });
     toast(t("saved"));
   });
 }
