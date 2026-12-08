@@ -1,4 +1,4 @@
-import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip } from "chart.js";
+import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, LineController, LineElement, PointElement, ScatterController, Tooltip } from "chart.js";
 import { COMMODITIES, SUPPLIED, toQuarters, priceAt, supplierAt, suppliersOf, upgradesOf, upgradeKindsLabel, byYear, change, commodityConsumption, metersOf, projectYear, yearTotal } from "../data.js";
 import { fmt, fmtMonth, fmtPct, t, unitLabel, cur } from "../i18n.js";
 import { getState } from "../store.js";
@@ -17,8 +17,9 @@ import { priceHistory } from "../household.js";
 import { degreeDaysAt, monthlyDegreeDays, perDegreeDays } from "../weather.js";
 import { cardFull, cardHidden, cardOrder } from "./layout.js";
 import { heatingFactors } from "../heating-factors.js";
+import { SIGNATURE_LIMIT, energySignature, seasonLabel } from "../signature.js";
 
-Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Legend);
+Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, ScatterController, Tooltip, Legend);
 
 const viewKey = "home-meters-overview";
 const saved = (() => {
@@ -435,6 +436,69 @@ function heatingFactorsHtml(f, state) {
     </section>`;
 }
 
+// The energy signature: per season, what each degree colder costs a day and where heating stops.
+const gasFactor = (state) => (ui.gasInKwh ? state.config.gasKwhFactor : 1);
+const gasUnit = () => (ui.gasInKwh ? "kWh" : "m³");
+const seasonColor = (i) => cssVar(`--year-${i}`);
+
+function signatureHtml(list, state) {
+  const k = gasFactor(state);
+  const rows = list
+    .map((s, i) => {
+      const parts = [t("signatureSlope", { amount: fmt(s.slope * k, ui.gasInKwh ? 1 : 2), unit: gasUnit() })];
+      if (s.balance != null && s.balance > -10 && s.balance < 25) parts.push(t("signatureBalance", { temp: fmt(s.balance, 1) }));
+      const prev = list[i + 1];
+      const delta = prev ? s.slope / prev.slope - 1 : null;
+      return `<div class="offer-row factor-row">
+        <div class="offer-main"><strong style="color:${seasonColor(i)}">${esc(seasonLabel(s.season))}</strong><div class="hint">${esc(parts.join(" · "))} · ${esc(t("signatureMonths", { months: s.heatingMonths }))}</div></div>
+        <strong class="offer-cost ${delta == null ? "" : delta < -0.02 ? "down" : delta > 0.02 ? "up" : ""}">${delta == null ? "" : esc(fmtPct(delta))}</strong>
+      </div>`;
+    })
+    .join("");
+  return `
+    <section class="card">
+      <h2>${esc(t("signatureTitle"))}</h2>
+      <div class="chart-box"><canvas id="signature-chart"></canvas></div>
+      ${rows}
+      <p class="hint">${esc(t("signatureHint", { limit: SIGNATURE_LIMIT }))}</p>
+    </section>`;
+}
+
+function signatureChart(canvas, list, state) {
+  const k = gasFactor(state);
+  const datasets = list.flatMap((s, i) => {
+    const color = seasonColor(i);
+    const heat = s.points.filter((p) => p.temp < SIGNATURE_LIMIT).map((p) => p.temp);
+    const x0 = Math.min(...heat) - 1;
+    const x1 = s.balance != null && s.balance > Math.max(...heat) && s.balance < 25 ? s.balance : Math.max(...heat) + 1;
+    return [
+      { type: "scatter", label: seasonLabel(s.season), data: s.points.map((p) => ({ x: p.temp, y: p.perDay * k, month: p.month })), backgroundColor: color, borderColor: color, pointRadius: i === 0 ? 5 : 4 },
+      { type: "line", label: "", data: [x0, x1].map((x) => ({ x, y: (s.fit.a + s.fit.b * x) * k })), borderColor: color, borderWidth: i === 0 ? 2.5 : 1.5, borderDash: i >= 2 ? [6, 4] : [], pointRadius: 0, tension: 0 },
+    ];
+  });
+  charts.push(
+    new Chart(canvas, {
+      type: "scatter",
+      data: { datasets },
+      options: {
+        ...motion("signature"),
+        maintainAspectRatio: false,
+        scales: {
+          x: { type: "linear", title: { display: true, text: t("signatureX") }, ticks: { callback: (v) => `${fmt(v, 0)} °C` } },
+          y: { beginAtZero: true, title: { display: true, text: t("signatureY", { unit: gasUnit() }) }, ticks: { callback: (v) => fmt(v, 1) } },
+        },
+        plugins: {
+          legend: { position: "bottom", labels: { filter: (item) => item.text !== "" } },
+          tooltip: {
+            filter: (item) => item.dataset.type === "scatter",
+            callbacks: { label: (ctx) => `${fmtMonth(ctx.raw.month)}: ${fmt(ctx.raw.y, 1)} ${gasUnit()}/${t("signatureDay")} · ${fmt(ctx.raw.x, 1)} °C` },
+          },
+        },
+      },
+    }),
+  );
+}
+
 function supplierCardHtml(state) {
   if (!SUPPLIED.includes(ui.commodity)) return "";
   const s = supplierAt(state, ui.commodity, currentMonth());
@@ -508,6 +572,7 @@ export function renderOverview(view) {
   // Gas with a place set: the weather for upgrades and for what changed heating, whichever view is on.
   let upgradeDd = null;
   let factors = null;
+  let signature = null;
   if (ui.commodity === "gas" && state.config.location) {
     const used = commodityConsumption(state, "gas");
     const months = [...used.keys()].sort();
@@ -515,6 +580,8 @@ export function renderOverview(view) {
       loadWeather(state.config.location, months[0], months.at(-1), () => renderOverview(view));
       upgradeDd = weather.data && degreeDaysAt(weather.data, state.config.indoor);
       factors = weather.data && heatingFactors(used, weather.data, state.config.indoor, months.at(-1));
+      // The three newest seasons with a line; older ones only crowd the chart.
+      signature = weather.data ? energySignature(used, weather.data).filter((s) => s.fit).slice(0, 3) : null;
     }
   }
   const { years, table } = byYear(consumption);
@@ -576,6 +643,7 @@ export function renderOverview(view) {
         ${tableHtml(years, shown)}
       </section>` : ""),
     heating: () => (ui.money || !factors ? "" : heatingFactorsHtml(factors, state)),
+    signature: () => (ui.money || !signature?.length ? "" : signatureHtml(signature, state)),
     upgrades: () => (ui.money ? "" : upgradesOverviewHtml(state, ui.commodity, upgradeDd)),
     bills: () => (ui.money && SUPPLIED.includes(ui.commodity) ? billsHtml(state, ui.commodity) : ""),
     price: () => (ui.money ? priceChartHtml(state) : ""),
@@ -603,6 +671,7 @@ export function renderOverview(view) {
     if (view.querySelector("#year-chart")) yearChart(view.querySelector("#year-chart"), state, shown.get(ui.year));
     if (view.querySelector("#compare-chart")) compareChart(view.querySelector("#compare-chart"), years, shown);
   }
+  if (view.querySelector("#signature-chart")) signatureChart(view.querySelector("#signature-chart"), signature, state);
   const modal = view.querySelector(".card-modal");
   if (modal) {
     modal.showModal();
