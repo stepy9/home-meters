@@ -1,6 +1,6 @@
 import { Chart } from "chart.js";
 import { SUPPLIED, byYear, monthAdd, yearTotal } from "../data.js";
-import { benchmarks, householdCosts } from "../household.js";
+import { benchmarks, householdAt, householdCosts } from "../household.js";
 import { fmt, fmtPct, t, cur } from "../i18n.js";
 import { cssVar, esc } from "./dom.js";
 import { commodityIcon } from "./icons.js";
@@ -37,7 +37,8 @@ function waterSeasons(w) {
 }
 
 function benchmarkHtml(state) {
-  const { area, people } = state.config.house ?? {};
+  const { area } = state.config.house ?? {};
+  const { people, children } = householdAt(state, currentMonth()) ?? {};
   if (!area && !people) return `<section class="card"><h2>${esc(t("benchTitle"))}</h2><p class="hint">${esc(t("benchNoHouse"))} <a href="#settings" data-settings-section="house">${esc(t("tabSettings"))}</a></p></section>`;
   const b = benchmarks(state, monthAdd(currentMonth(), -1));
   const rows = [];
@@ -48,7 +49,6 @@ function benchmarkHtml(state) {
     rows.push(`<div class="bench-row"><span class="bench-icon" style="color:${color("electricity")}">${commodityIcon("electricity")}</span><div><strong>${fmt(b.electricity.perPerson, 0)} kWh ${esc(t("perPersonYear"))}</strong>${months(b.electricity.months)}<div class="hint">${esc(t("bench.electricity", { pct: fmtPct(b.electricity.ratio - 1) }))}</div></div></div>`);
   if (b.water)
     rows.push(`<div class="bench-row"><span class="bench-icon" style="color:${color("water")}">${commodityIcon("water")}</span><div><strong>${fmt(b.water.litresPerDay, 0)} l ${esc(t("perPersonDay"))}</strong> <span class="hint">(${fmt(b.water.perPerson, 1)} m³ ${esc(t("perPersonYear"))})</span>${months(b.water.months)}<div class="hint">${esc(t("bench.water", { pct: fmtPct(b.water.ratio - 1) }))}</div>${waterSeasons(b.water)}</div></div>`);
-  const children = state.config.house?.children;
   const house = [area && `${fmt(area, 0)} m²`, people && t("benchPeople", { people }), children && t("benchChildren", { children })].filter(Boolean).join(" · ");
   return `<section class="card"><h2>${esc(t("benchTitle"))}</h2><p class="hint">${esc(t("benchHint", { house }))}</p>${rows.join("") || `<p class="hint">${esc(t("noData"))}</p>`}</section>`;
 }

@@ -37,8 +37,9 @@ export const defaultConfig = () => ({
   location: null,
   // The temperature the house is heated to, from a month on: [{ from: "YYYY-MM", temp }]; empty takes 19 °C.
   indoor: [],
-  // Earlier households, before config.house: [{ to (month, inclusive), people, children }].
-  pastHousehold: [],
+  // Who lives in the house, from a month on: [{ from, people, children (of them under six) }]; the first entry also
+  // covers every month before it. house.people and house.children mirror the newest, for older versions.
+  household: [],
   // Time away from home and notes, see events.js.
   events: [],
   // The house, for use per m² and per person: { area (m², heated), people, children (of them under six) }.
@@ -70,6 +71,30 @@ export const isMonth = (value) => typeof value === "string" && /^\d{4}-(0[1-9]|1
 const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 
 // Anything read from storage or a file, cleaned to the shape above; what does not fit is dropped.
+// Settings that were replaced: not kept as unknown ones. pastHousehold ([{ to, people, children }]) became household.
+const RETIRED_CONFIG = new Set(["pastHousehold"]);
+
+const isPeople = (v) => Number.isInteger(v) && v > 0 && v < 50;
+const cleanHousehold = (list, key) =>
+  (Array.isArray(list) ? list : [])
+    .filter((e) => e && isMonth(e[key]) && isPeople(e.people))
+    .map((e) => ({ [key]: e[key], people: e.people, children: Number.isInteger(e.children) && e.children >= 0 ? Math.min(e.children, e.people) : 0 }))
+    .sort((a, b) => a[key].localeCompare(b[key]))
+    .slice(0, 50);
+
+// The household list from the single numbers in house (and the earlier "until a month" list), the same entries
+// merged. The first entry starts in 2000: it covers every month before it anyway.
+function householdFromOld(past, house) {
+  const list = [];
+  let from = "2000-01";
+  for (const e of cleanHousehold(past, "to")) {
+    list.push({ from, people: e.people, children: e.children });
+    from = monthAdd(e.to, 1);
+  }
+  if (isPeople(house?.people)) list.push({ from, people: house.people, children: Math.min(house.children ?? 0, house.people) });
+  return list.filter((e, i) => i === 0 || e.people !== list[i - 1].people || e.children !== list[i - 1].children);
+}
+
 export function normalizeState(raw) {
   const state = emptyState();
   if (!raw || typeof raw !== "object") return state;
@@ -144,24 +169,19 @@ export function normalizeState(raw) {
       .sort((a, b) => a.from.localeCompare(b.from))
       .slice(0, 50);
   state.config.events = cleanEvents(c.events);
-  if (Array.isArray(c.pastHousehold))
-    state.config.pastHousehold = c.pastHousehold
-      .filter((e) => e && isMonth(e.to) && Number.isInteger(e.people) && e.people > 0 && e.people < 50)
-      .map((e) => ({ to: e.to, people: e.people, children: Number.isInteger(e.children) && e.children >= 0 ? Math.min(e.children, e.people) : 0 }))
-      .sort((a, b) => a.to.localeCompare(b.to))
-      .slice(0, 50);
   for (const k of SUPPLIED) if (Number.isInteger(c.billingEnd?.[k]) && c.billingEnd[k] >= 1 && c.billingEnd[k] <= 12) state.config.billingEnd[k] = c.billingEnd[k];
   for (const k of SUPPLIED) if (BILLING_MONTHS.includes(c.billingMonths?.[k])) state.config.billingMonths[k] = c.billingMonths[k];
   for (const k of SUPPLIED) if (typeof c.billingSkipsAdvance?.[k] === "boolean") state.config.billingSkipsAdvance[k] = c.billingSkipsAdvance[k];
   const positive = (v) => (isNumber(v) && v > 0 ? v : null);
   if (c.house) state.config.house = { area: positive(c.house.area), people: positive(c.house.people), children: positive(c.house.children) };
+  state.config.household = Array.isArray(c.household) ? cleanHousehold(c.household, "from") : householdFromOld(c.pastHousehold, state.config.house);
   for (const k of COMMODITIES) state.config.goals[k] = { usage: positive(c.goals?.[k]?.usage), cost: positive(c.goals?.[k]?.cost) };
   state.config.co2Electricity = positive(c.co2Electricity);
   for (const k of ["electricity", "gas"]) if (typeof c.distributor?.[k] === "string") state.config.distributor[k] = text(c.distributor[k], 20);
   if (isNumber(c.updatedAt)) state.config.updatedAt = c.updatedAt;
   // Settings this version does not know (added by a newer one) are kept as they are, so syncing from an older
   // version on another device does not drop them.
-  for (const [k, v] of Object.entries(c)) if (!(k in state.config) && v !== undefined) state.config[k] = v;
+  for (const [k, v] of Object.entries(c)) if (!(k in state.config) && !RETIRED_CONFIG.has(k) && v !== undefined) state.config[k] = v;
   return state;
 }
 
@@ -215,6 +235,10 @@ export function setConfig(state, changes, now = Date.now()) {
   config.billingMonths = { ...state.config.billingMonths, ...changes.billingMonths };
   config.billingSkipsAdvance = { ...state.config.billingSkipsAdvance, ...changes.billingSkipsAdvance };
   config.house = { ...state.config.house, ...changes.house };
+  if (changes.household) {
+    const newest = changes.household.at(-1);
+    config.house = { ...config.house, people: newest?.people ?? null, children: newest ? newest.children || null : null };
+  }
   config.distributor = { ...state.config.distributor, ...changes.distributor };
   config.goals = Object.fromEntries(COMMODITIES.map((k) => [k, { ...state.config.goals?.[k], ...changes.goals?.[k] }]));
   return { ...state, config: { ...config, updatedAt: now } };

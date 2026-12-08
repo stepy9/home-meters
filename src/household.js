@@ -56,13 +56,15 @@ export const CHILD_WEIGHT = 0.7;
 // Months without watering the garden: October to April.
 const WINTER = new Set(["10", "11", "12", "01", "02", "03", "04"]);
 
-// The household in a month: an earlier one from config.pastHousehold ([{ to (month, inclusive), people, children }])
-// when the month falls in it, else the current one from config.house. { people, children } or null.
+// The household in a month, from config.household (the latest entry from the month or before; the first covers
+// the months before it). { people, children } or null when nobody is set.
 export function householdAt(state, month) {
-  const past = (state.config.pastHousehold ?? []).filter((e) => month <= e.to).sort((a, b) => a.to.localeCompare(b.to))[0];
-  const { people, children } = past ?? state.config.house ?? {};
-  return people ? { people, children: Math.min(children ?? 0, people) } : null;
+  const list = state.config.household ?? [];
+  if (!list.length) return null;
+  const e = list.filter((x) => x.from <= month).at(-1) ?? list[0];
+  return { people: e.people, children: Math.min(e.children ?? 0, e.people) };
 }
+export const hasHousehold = (state) => (state.config.household ?? []).length > 0;
 
 // People as adults in a month: small children count less. null when the household is not set.
 export function peopleAt(state, month) {

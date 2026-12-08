@@ -8,7 +8,7 @@ import { reminderCalendar } from "../reminder.js";
 import { searchPlaces } from "../weather.js";
 import { currentMonth } from "./month-picker.js";
 import { bindEvents, eventsHtml } from "./events.js";
-import { bindPastHousehold, pastHouseholdHtml } from "./past-household.js";
+import { bindHouseholdList, householdListHtml } from "./household-list.js";
 import { csvExport } from "../household.js";
 import { reportYears } from "../report.js";
 import { printReport } from "./report.js";
@@ -169,14 +169,9 @@ export function renderSettings(view, rerender) {
     <section class="card">
       <h2>${esc(t("houseTitle"))}</h2>
       <p class="hint">${esc(t("houseHint"))}</p>
-      <div class="two-cols">
-        <div><label class="field" for="house-area">${esc(t("houseArea"))}</label><div class="meter-input"><input type="text" inputmode="decimal" id="house-area" value="${state.config.house?.area ?? ""}" /><span class="unit">m²</span></div></div>
-        <div><label class="field" for="house-people">${esc(t("housePeople"))}</label><input type="text" inputmode="numeric" id="house-people" value="${state.config.house?.people ?? ""}" /></div>
-      </div>
-      <label class="field" for="house-children">${esc(t("houseChildren"))}</label>
-      <input type="text" inputmode="numeric" id="house-children" class="short-input" value="${state.config.house?.children ?? ""}" />
-      <p class="hint">${esc(t("houseChildrenHint"))}</p>
-      ${pastHouseholdHtml(state)}
+      <label class="field" for="house-area">${esc(t("houseArea"))}</label>
+      <div class="meter-input short-input"><input type="text" inputmode="decimal" id="house-area" value="${state.config.house?.area ?? ""}" /><span class="unit">m²</span></div>
+      ${householdListHtml(state)}
     </section>
     ${upgradesSettingsHtml()}
     <section class="card" id="weather">
@@ -259,7 +254,7 @@ export function renderSettings(view, rerender) {
   );
   bindSuppliers(view, rerender);
   bindLayout(view);
-  for (const [id, key] of [["#house-area", "area"], ["#house-people", "people"], ["#house-children", "children"]])
+  for (const [id, key] of [["#house-area", "area"]])
     view.querySelector(id).addEventListener("change", (e) => {
       const v = parseNumber(e.target.value);
       if (Number.isNaN(v) || (v != null && v < 0)) return toast(t("priceInvalid"));
@@ -268,7 +263,7 @@ export function renderSettings(view, rerender) {
   bindUpgrades(view, rerender);
   view.querySelector("#weather-clear")?.addEventListener("click", () => update((s) => setConfig(s, { location: null })));
   bindEvents(view);
-  bindPastHousehold(view);
+  bindHouseholdList(view);
   view.querySelectorAll("[data-indoor-delete]").forEach((b) =>
     b.addEventListener("click", () => update((s) => setConfig(s, { indoor: s.config.indoor.filter((_, i) => i !== Number(b.dataset.indoorDelete)) }))),
   );

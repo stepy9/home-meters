@@ -29,7 +29,7 @@ test("household costs add the commodities up and note those without a price", ()
 test("benchmarks per m² and per person over the last year", () => {
   let s = series(emptyState(), "gas", "2025-11", Array(12).fill(100)); // 1200 m³ ≈ 12 720 kWh
   s = series(s, "water", "2025-11", Array(12).fill(9)); // 108 m³
-  s = setConfig(s, { house: { area: 120, people: 3 } });
+  s = setConfig(s, { house: { area: 120 }, household: [{ from: "2020-01", people: 3, children: 0 }] });
   const b = benchmarks(s, "2026-11");
   assert.ok(Math.abs(b.gas.perM2 - 106) < 1e-9);
   assert.equal(b.gas.level, "usual");
@@ -74,7 +74,7 @@ test("small children count as 0.7, and water splits into winter and summer", () 
     values.push(m >= 5 && m <= 9 ? 12 : 6);
   }
   let s = series(emptyState(), "water", "2025-10", values);
-  s = setConfig(s, { house: { people: 3, children: 1 } });
+  s = setConfig(s, { household: [{ from: "2020-01", people: 3, children: 1 }] });
   const w = benchmarks(s, "2026-10").water;
   const people = 3 - 0.3;
   const winterDays = 30 + 31 + 31 + 28 + 31 + 30 + 31; // Nov–Apr and Oct
@@ -84,15 +84,27 @@ test("small children count as 0.7, and water splits into winter and summer", () 
   assert.ok(w.summer.litresPerDay > w.winter.litresPerDay * 1.9);
 });
 
-test("people per month from earlier households, and use per person", async () => {
+test("people per month from the household list, and use per person", async () => {
   const { householdAt, peopleAt, perPerson } = await import("../src/household.js");
-  const { emptyState, setConfig } = await import("../src/data.js");
-  const s = setConfig(emptyState(), { house: { people: 4, children: 1 }, pastHousehold: [{ to: "2025-03", people: 3, children: 1 }, { to: "2023-12", people: 2, children: 0 }] });
-  assert.deepEqual(householdAt(s, "2023-06"), { people: 2, children: 0 });
+  const s = setConfig(emptyState(), { household: [{ from: "2020-01", people: 2, children: 0 }, { from: "2024-01", people: 3, children: 1 }, { from: "2025-04", people: 4, children: 1 }] });
+  assert.deepEqual(householdAt(s, "2019-06"), { people: 2, children: 0 });
   assert.deepEqual(householdAt(s, "2024-01"), { people: 3, children: 1 });
   assert.deepEqual(householdAt(s, "2025-04"), { people: 4, children: 1 });
   assert.ok(Math.abs(peopleAt(s, "2025-01") - 2.7) < 1e-9);
+  // The newest entry is mirrored into house for older versions.
+  assert.equal(s.config.house.people, 4);
+  assert.equal(s.config.house.children, 1);
   const per = perPerson(s, new Map([["2023-06", { total: 10, parts: { water: 10 } }]]));
   assert.equal(per.get("2023-06").total, 5);
   assert.equal(per.get("2023-06").parts.water, 5);
+});
+
+test("the household list is made from the old single numbers and the earlier list, the same entries merged", () => {
+  const raw = JSON.parse(JSON.stringify(emptyState()));
+  delete raw.config.household;
+  raw.config.house = { area: 200, people: 4, children: 2 };
+  raw.config.pastHousehold = [{ to: "2026-02", people: 4, children: 2 }, { to: "2024-10", people: 3, children: 1 }];
+  const c = normalizeState(raw).config;
+  assert.deepEqual(c.household, [{ from: "2000-01", people: 3, children: 1 }, { from: "2024-11", people: 4, children: 2 }]);
+  assert.equal("pastHousehold" in c, false);
 });

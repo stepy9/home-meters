@@ -13,7 +13,7 @@ import { bindOffers, offersHtml } from "./offers.js";
 import { upgradesOverviewHtml } from "./upgrades.js";
 import { drawHousehold, householdHtml } from "./household.js";
 import { bindBills, billsHtml } from "./bills.js";
-import { perPerson, priceHistory } from "../household.js";
+import { hasHousehold, perPerson, priceHistory } from "../household.js";
 import { degreeDaysAt, monthlyDegreeDays, perDegreeDays } from "../weather.js";
 import { cardFull, cardHidden, cardOrder } from "./layout.js";
 import { heatingFactors } from "../heating-factors.js";
@@ -65,7 +65,7 @@ const yearColor = (years, year) => {
 
 const weatherOn = () => ui.commodity === "gas" && ui.gasWeather && !ui.money;
 // Electricity and water per person, when the household is set: years compare though the family changed.
-const perPersonOn = (state) => ui.perPerson && ui.commodity !== "gas" && !!state.config.house?.people;
+const perPersonOn = (state) => ui.perPerson && ui.commodity !== "gas" && hasHousehold(state);
 const unitOf = () => baseUnit() + (perPersonOn(getState()) ? ` / ${t("perPersonShort")}` : "");
 const baseUnit = () =>
   ui.money ? cur() : ui.commodity === "electricity" ? "kWh" : ui.commodity === "gas" && ui.gasInKwh ? (weatherOn() ? t("perDD", { unit: "kWh" }) : "kWh") : weatherOn() ? t("perDD", { unit: "m³" }) : "m³";
@@ -607,7 +607,7 @@ export function renderOverview(view) {
   const periodToggle = `<div class="segmented">${[false, true].map((q) => `<button type="button" data-quarters="${q}" aria-pressed="${q === ui.quarters}">${esc(t(q ? "viewQuarters" : "viewMonths"))}</button>`).join("")}</div>`;
   // All the view switches in one toolbar: one row on a wide screen, wrapping on a phone.
   const personToggle =
-    ui.commodity !== "gas" && ui.commodity !== "home" && state.config.house?.people
+    ui.commodity !== "gas" && ui.commodity !== "home" && hasHousehold(state)
       ? `<button type="button" class="toggle-chip" data-per-person aria-pressed="${ui.perPerson}"><span class="toggle-box" aria-hidden="true"></span>${esc(t("perPersonToggle"))}</button>`
       : "";
   const unitToggle = `<div class="toolbar">${moneyToggle}${periodToggle}${gasToggle}${personToggle}</div>`;
