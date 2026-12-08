@@ -537,3 +537,5 @@ select {
 @media (max-width: 560px) {
   .indoor-add { grid-template-columns: 1fr 1fr; }
 }
+/* What changed heating: one row per part, the total underlined. */
+.factor-total { border-bottom: 0; border-top: 2px solid var(--border); }

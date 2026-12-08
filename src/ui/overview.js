@@ -16,6 +16,7 @@ import { bindBills, billsHtml } from "./bills.js";
 import { priceHistory } from "../household.js";
 import { degreeDaysAt, monthlyDegreeDays, perDegreeDays } from "../weather.js";
 import { cardFull, cardHidden, cardOrder } from "./layout.js";
+import { heatingFactors } from "../heating-factors.js";
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Legend);
 
@@ -391,6 +392,34 @@ function insightsHtml(state) {
 }
 
 // The current supplier, with the contract end and current prices; a hint to add one when there is none.
+// Why heating changed against a year before: the weather, the indoor temperature and the rest, each in the gas unit.
+function heatingFactorsHtml(f, state) {
+  const k = ui.gasInKwh ? state.config.gasKwhFactor : 1;
+  const unit = ui.gasInKwh ? "kWh" : "m³";
+  const amount = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v * k), 0)} ${unit}`;
+  const temps = (list) => list.map((v) => fmt(v, 1)).join("/");
+  const sameTemps = temps(f.tempBefore) === temps(f.tempAfter);
+  const row = (label, value, note) => `
+    <div class="offer-row factor-row">
+      <div class="offer-main"><strong>${esc(label)}</strong><div class="hint">${esc(note)}</div></div>
+      <strong class="offer-cost ${value > 0.5 / k ? "up" : value < -0.5 / k ? "down" : ""}">${esc(amount(value))}</strong>
+    </div>`;
+  const period = f.from === f.to ? fmtMonth(f.from) : `${fmtMonth(f.from)} – ${fmtMonth(f.to)}`;
+  return `
+    <section class="card">
+      <h2>${esc(t("factorsTitle"))}</h2>
+      <p class="hint">${esc(t("factorsPeriod", { period, before: fmt(f.before * k, 0), after: fmt(f.after * k, 0), unit }))}</p>
+      ${row(t("factorsWeather"), f.weather, t(f.coldChange > 0.005 ? "factorsColder" : f.coldChange < -0.005 ? "factorsWarmer" : "factorsSameWeather", { pct: fmtPct(Math.abs(f.coldChange)) }))}
+      ${row(t("factorsIndoor"), f.indoor, sameTemps ? t("factorsSameIndoor", { temp: temps(f.tempAfter) }) : t("factorsIndoorChange", { before: temps(f.tempBefore), after: temps(f.tempAfter) }))}
+      ${row(t("factorsHouse"), f.house, f.houseChange == null ? "" : t("factorsHouseNote", { pct: fmtPct(f.houseChange) }))}
+      <div class="offer-row factor-row factor-total">
+        <strong>${esc(t("factorsTotal"))}</strong>
+        <strong class="offer-cost">${esc(amount(f.after - f.before))}</strong>
+      </div>
+      <p class="hint">${esc(t("factorsHint"))}</p>
+    </section>`;
+}
+
 function supplierCardHtml(state) {
   if (!SUPPLIED.includes(ui.commodity)) return "";
   const s = supplierAt(state, ui.commodity, currentMonth());
@@ -461,12 +490,16 @@ export function renderOverview(view) {
       }
     }
   }
+  // Gas with a place set: the weather for upgrades and for what changed heating, whichever view is on.
   let upgradeDd = null;
-  if (ui.commodity === "gas" && state.config.location && upgradesOf(state, "gas").length) {
-    const months = [...commodityConsumption(state, "gas").keys()].sort();
+  let factors = null;
+  if (ui.commodity === "gas" && state.config.location) {
+    const used = commodityConsumption(state, "gas");
+    const months = [...used.keys()].sort();
     if (months.length) {
       loadWeather(state.config.location, months[0], months.at(-1), () => renderOverview(view));
       upgradeDd = weather.data && degreeDaysAt(weather.data, state.config.indoor);
+      factors = weather.data && heatingFactors(used, weather.data, state.config.indoor, months.at(-1));
     }
   }
   const { years, table } = byYear(consumption);
@@ -527,6 +560,7 @@ export function renderOverview(view) {
         ${cardHead("compareTable", "table")}
         ${tableHtml(years, shown)}
       </section>` : ""),
+    heating: () => (ui.money || !factors ? "" : heatingFactorsHtml(factors, state)),
     upgrades: () => (ui.money ? "" : upgradesOverviewHtml(state, ui.commodity, upgradeDd)),
     bills: () => (ui.money && SUPPLIED.includes(ui.commodity) ? billsHtml(state, ui.commodity) : ""),
     price: () => (ui.money ? priceChartHtml(state) : ""),
