@@ -140,3 +140,19 @@ test("settings a newer version added are kept through loading, a change and a me
   assert.deepEqual(changed.config.futureSetting, { a: [1, 2] });
   assert.deepEqual(normalizeState(JSON.parse(stateText(mergeStates(emptyState(), changed)))).config.futureSetting, { a: [1, 2] });
 });
+
+test("events: cleaned on loading, and months away left out", async () => {
+  const { awayMonths, withoutAway } = await import("../src/events.js");
+  const raw = JSON.parse(JSON.stringify(emptyState()));
+  raw.config.events = [
+    { id: "a", kind: "away", from: "2025-12", to: "2026-01", text: " Hory " },
+    { id: "b", kind: "note", from: "2025-11", to: "2026-05", text: "Myčka" },
+    { id: "c", kind: "party", from: "2025-11" },
+    { id: "d", kind: "away", from: "2025-10", to: "2025-09" },
+  ];
+  const s = normalizeState(raw);
+  assert.deepEqual(s.config.events.map((e) => [e.id, e.from, e.to, e.text]), [["d", "2025-10", "2025-10", ""], ["b", "2025-11", "2025-11", "Myčka"], ["a", "2025-12", "2026-01", "Hory"]]);
+  assert.deepEqual([...awayMonths(s)].sort(), ["2025-10", "2025-12", "2026-01"]);
+  const used = new Map([["2025-11", { total: 1 }], ["2025-12", { total: 2 }]]);
+  assert.deepEqual([...withoutAway(s, used).keys()], ["2025-11"]);
+});

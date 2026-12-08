@@ -7,6 +7,7 @@ import { bulkEnabled, setBulkEnabled } from "./bulk.js";
 import { reminderCalendar } from "../reminder.js";
 import { searchPlaces } from "../weather.js";
 import { currentMonth } from "./month-picker.js";
+import { bindEvents, eventsHtml } from "./events.js";
 import { csvExport } from "../household.js";
 import { reportYears } from "../report.js";
 import { printReport } from "./report.js";
@@ -204,6 +205,7 @@ export function renderSettings(view, rerender) {
         <button type="submit" class="btn">${esc(t("indoorAdd"))}</button>
       </form>
     </section>
+    ${eventsHtml(state)}
     </div>
     <div class="settings-group" data-group="general" ${section === "general" ? "" : "hidden"}>
     <section class="card">
@@ -263,6 +265,7 @@ export function renderSettings(view, rerender) {
     });
   bindUpgrades(view, rerender);
   view.querySelector("#weather-clear")?.addEventListener("click", () => update((s) => setConfig(s, { location: null })));
+  bindEvents(view);
   view.querySelectorAll("[data-indoor-delete]").forEach((b) =>
     b.addEventListener("click", () => update((s) => setConfig(s, { indoor: s.config.indoor.filter((_, i) => i !== Number(b.dataset.indoorDelete)) }))),
   );

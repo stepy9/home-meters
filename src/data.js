@@ -7,6 +7,7 @@
 // Version 3 added bills (what a supplier really billed). Version 2 added suppliers, their prices, offers and house upgrades. An app that only knows version 1 refuses version 2 data instead
 // of syncing it and dropping them.
 export const DATA_VERSION = 3;
+import { cleanEvents } from "./events.js";
 // Every commodity has a supplier; water usually keeps the same one, electricity and gas can switch.
 export const SUPPLIED = ["electricity", "gas", "water"];
 
@@ -36,6 +37,8 @@ export const defaultConfig = () => ({
   location: null,
   // The temperature the house is heated to, from a month on: [{ from: "YYYY-MM", temp }]; empty takes 19 °C.
   indoor: [],
+  // Time away from home and notes, see events.js.
+  events: [],
   // The house, for use per m² and per person: { area (m², heated), people, children (of them under six) }.
   house: { area: null, people: null, children: null },
   // A yearly goal per commodity: use (gas in m³) and costs, each null when not set.
@@ -131,6 +134,7 @@ export function normalizeState(raw) {
       .map((e) => ({ from: e.from, temp: e.temp }))
       .sort((a, b) => a.from.localeCompare(b.from))
       .slice(0, 50);
+  state.config.events = cleanEvents(c.events);
   for (const k of SUPPLIED) if (Number.isInteger(c.billingEnd?.[k]) && c.billingEnd[k] >= 1 && c.billingEnd[k] <= 12) state.config.billingEnd[k] = c.billingEnd[k];
   for (const k of SUPPLIED) if (BILLING_MONTHS.includes(c.billingMonths?.[k])) state.config.billingMonths[k] = c.billingMonths[k];
   for (const k of SUPPLIED) if (typeof c.billingSkipsAdvance?.[k] === "boolean") state.config.billingSkipsAdvance[k] = c.billingSkipsAdvance[k];

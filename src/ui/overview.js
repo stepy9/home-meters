@@ -17,6 +17,7 @@ import { priceHistory } from "../household.js";
 import { degreeDaysAt, monthlyDegreeDays, perDegreeDays } from "../weather.js";
 import { cardFull, cardHidden, cardOrder } from "./layout.js";
 import { heatingFactors } from "../heating-factors.js";
+import { eventsOf, withoutAway } from "../events.js";
 import { SIGNATURE_LIMIT, energySignature, seasonLabel } from "../signature.js";
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, ScatterController, Tooltip, Legend);
@@ -156,12 +157,15 @@ function chartMarks(state) {
   // House upgrades in the shown year, in the commodity's color.
   for (const u of upgradesOf(state, ui.commodity).filter((u) => Number(u.month.slice(0, 4)) === ui.year))
     marks.push({ index: Math.floor((Number(u.month.slice(5)) - 1) / (ui.quarters ? 3 : 1)), name: u.name || upgradeKindsLabel(u, t), color: cssVar(commodityColor[ui.commodity]), after: true, month: u.month });
+  // Events in the shown year: time away and notes, muted.
+  for (const e of eventsOf(state).filter((e) => Number(e.from.slice(0, 4)) === ui.year))
+    marks.push({ index: Math.floor((Number(e.from.slice(5)) - 1) / (ui.quarters ? 3 : 1)), name: e.text || t(`event.${e.kind}`), color: cssVar("--muted"), after: true, month: e.from, event: e });
   return marks.sort((a, b) => a.month.localeCompare(b.month));
 }
 
 function marksLegendHtml(marks) {
   if (!marks.length) return "";
-  return `<ol class="mark-legend">${marks.map((m) => `<li><span class="mark-badge" style="background:${m.color ?? cssVar("--text")}">${marks.indexOf(m) + 1}</span><span>${esc(m.name)} <span class="hint">· ${esc(m.supplier ? t("markSupplier", { month: fmtMonth(m.month) }) : fmtMonth(m.month))}</span></span></li>`).join("")}</ol>`;
+  return `<ol class="mark-legend">${marks.map((m) => `<li><span class="mark-badge" style="background:${m.color ?? cssVar("--text")}">${marks.indexOf(m) + 1}</span><span>${esc(m.name)} <span class="hint">· ${esc(m.supplier ? t("markSupplier", { month: fmtMonth(m.month) }) : m.event?.kind === "away" ? `${t("event.away")} ${fmtMonth(m.event.from)}${m.event.to !== m.event.from ? ` – ${fmtMonth(m.event.to)}` : ""}` : fmtMonth(m.month))}</span></span></li>`).join("")}</ol>`;
 }
 
 function yearChart(canvas, state, row) {
@@ -579,9 +583,10 @@ export function renderOverview(view) {
     if (months.length) {
       loadWeather(state.config.location, months[0], months.at(-1), () => renderOverview(view));
       upgradeDd = weather.data && degreeDaysAt(weather.data, state.config.indoor);
-      factors = weather.data && heatingFactors(used, weather.data, state.config.indoor, months.at(-1));
+      const home = withoutAway(state, used);
+      factors = weather.data && heatingFactors(home, weather.data, state.config.indoor, months.at(-1));
       // The three newest seasons with a line; older ones only crowd the chart.
-      signature = weather.data ? energySignature(used, weather.data).filter((s) => s.fit).slice(0, 3) : null;
+      signature = weather.data ? energySignature(home, weather.data).filter((s) => s.fit).slice(0, 3) : null;
     }
   }
   const { years, table } = byYear(consumption);

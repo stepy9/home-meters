@@ -4,6 +4,7 @@
 // current price list, which gives a yearly saving and the years it takes to pay back the upgrade.
 import { commodityConsumption, monthAdd, priceAt } from "./data.js";
 import { MIN_DEGREE_DAYS } from "./weather.js";
+import { awayMonths } from "./events.js";
 
 export const MIN_PAIRS = 3;
 
@@ -21,10 +22,11 @@ export function upgradeImpact(state, upgrade, commodity, { month, dd } = {}) {
   let before = 0;
   let after = 0;
   let pairs = 0;
+  const away = awayMonths(state);
   for (let k = 1; k <= 12; k++) {
     const a = monthAdd(upgrade.month, k);
     const b = monthAdd(a, -12);
-    if (b >= upgrade.month || (month && a >= month)) continue;
+    if (b >= upgrade.month || (month && a >= month) || away.has(a) || away.has(b)) continue;
     const ra = consumption.get(a);
     const rb = consumption.get(b);
     if (!ra || !rb) continue;
