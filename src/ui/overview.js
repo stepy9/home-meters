@@ -233,7 +233,7 @@ function compareChart(canvas, years, table, list = recent(years), key = "compare
 }
 
 // The unit price month by month from the price lists, stepped where it changed.
-function priceChartHtml(state) {
+function priceChartHtml(state, head, id = "price-chart") {
   if (!SUPPLIED.includes(ui.commodity)) return "";
   const h = priceHistory(state, ui.commodity, currentMonth());
   if (!h || h.months.length < 2) return "";
@@ -242,9 +242,9 @@ function priceChartHtml(state) {
   const last = known.at(-1);
   const delta = first ? last / first - 1 : null;
   const unit = ui.commodity === "water" ? `${cur()}/m³` : `${cur()}/kWh`;
-  return `<section class="card"><h2>${esc(t("priceChartTitle"))}</h2>
+  return `<section class="card">${head}
     <p class="hint">${esc(t(ui.commodity === "water" ? "priceChartWater" : ui.commodity === "gas" ? "priceChartGas" : "priceChartEl", { first: fmt(first, 2), last: fmt(last, 2), unit, from: fmtMonth(h.months[0]) }))}${delta ? ` <strong class="${delta > 0 ? "up" : "down"}">${fmtPct(delta)}</strong>` : ""}</p>
-    <div class="chart-box"><canvas id="price-chart"></canvas></div></section>`;
+    <div class="chart-box"><canvas id="${id}"></canvas></div></section>`;
 }
 
 function priceChart(canvas, state) {
@@ -453,7 +453,7 @@ const shownSeasons = (list) => {
   return list.filter((s) => ui.seasons.has(s.season));
 };
 
-function signatureHtml(list, state) {
+function signatureHtml(list, state, head, id = "signature-chart") {
   const k = gasFactor(state);
   const chips = `<div class="chips">${list.map((s, i) => `<button type="button" class="chip" data-season="${s.season}" aria-pressed="${ui.seasons.has(s.season)}" style="color:${seasonColor(i)}">${esc(seasonLabel(s.season))}</button>`).join("")}</div>`;
   const rows = list
@@ -471,9 +471,9 @@ function signatureHtml(list, state) {
     .join("");
   return `
     <section class="card">
-      ${tipHeading("h2", t("signatureTitle"), t("signatureHint", { limit: SIGNATURE_LIMIT }))}
+      ${head}
       ${chips}
-      <div class="chart-box"><canvas id="signature-chart"></canvas></div>
+      <div class="chart-box"><canvas id="${id}"></canvas></div>
       ${rows}
     </section>`;
 }
@@ -629,13 +629,19 @@ export function renderOverview(view) {
     `<div class="chips">${list.map((y) => `<button type="button" class="chip" ${attr}="${y}" aria-pressed="${isOn(y)}" style="color:${color(y)}">${y}</button>`).join("")}</div>`;
 
   // A heading with a button: on the page it maximizes the card into a modal, in the modal it closes it.
-  const cardHead = (title, card, inModal = false) => {
+  const cardHead = (title, card, inModal = false, tip = "") => {
     const label = esc(t(inModal ? "collapseCard" : "expandCard"));
     const btn = `<button type="button" class="card-max" ${inModal ? "data-close-modal" : `data-open="${card}"`} title="${label}" aria-label="${label}">${inModal ? "✕" : "⤢"}</button>`;
-    return `<div class="card-head"><h2>${esc(t(title))}</h2>${btn}</div>`;
+    return `<div class="card-head">${tip ? tipHeading("h2", t(title), tip) : `<h2>${esc(t(title))}</h2>`}${btn}</div>`;
   };
-  // The maximized card: all the years, over the whole page.
+  const signatureHead = (inModal) => cardHead("signatureTitle", "signature", inModal, t("signatureHint", { limit: SIGNATURE_LIMIT }));
+  // The maximized card over the whole page: the comparison with all the years, the signature with all the seasons.
   const modalHtml = () => {
+    if (ui.open === "signature") return signature?.length ? `<dialog class="card-modal">${signatureHtml(signature, state, signatureHead(true), "signature-chart-all")}</dialog>` : "";
+    if (ui.open === "price") {
+      const card = priceChartHtml(state, cardHead("priceChartTitle", "price", true), "price-chart-all");
+      return card ? `<dialog class="card-modal">${card}</dialog>` : "";
+    }
     if (!years.length || !ui.open) return "";
     const body =
       ui.open === "compare"
@@ -669,10 +675,10 @@ export function renderOverview(view) {
         ${tableHtml(years, shown)}
       </section>` : ""),
     heating: () => (ui.money || !factors ? "" : heatingFactorsHtml(factors, state)),
-    signature: () => (ui.money || !signature?.length ? "" : signatureHtml(signature, state)),
+    signature: () => (ui.money || !signature?.length ? "" : signatureHtml(signature, state, signatureHead(false))),
     upgrades: () => (ui.money ? "" : upgradesOverviewHtml(state, ui.commodity, upgradeDd)),
     bills: () => (ui.money && SUPPLIED.includes(ui.commodity) ? billsHtml(state, ui.commodity) : ""),
-    price: () => (ui.money ? priceChartHtml(state) : ""),
+    price: () => (ui.money ? priceChartHtml(state, cardHead("priceChartTitle", "price")) : ""),
     offers: () => (ui.money ? offersHtml(ui.commodity) : ""),
   };
   // A card set to the full width spans both columns on a wide screen.
@@ -702,13 +708,17 @@ export function renderOverview(view) {
   if (modal) {
     modal.showModal();
     if (ui.open === "compare") compareChart(view.querySelector("#compare-chart-all"), years, shown, years, "compare-all");
+    if (ui.open === "signature") signatureChart(view.querySelector("#signature-chart-all"), signature, state);
+    if (ui.open === "price") priceChart(view.querySelector("#price-chart-all"), state);
     // Esc, the close button or a click on the dimmed page around it.
     modal.addEventListener("close", () => {
       ui.open = null;
       // The page shows the recent years only: keep those switched on, or start over.
       const kept = [...ui.compared].filter((y) => recent(years).includes(y));
       ui.compared = kept.length ? new Set(kept) : null;
-      rerender(view, "year", "price", "compare");
+      if (ui.pageSeasons) ui.seasons = ui.pageSeasons;
+      ui.pageSeasons = null;
+      rerender(view, "year", "price", "compare", "signature");
     });
     modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
     modal.querySelector("[data-close-modal]").addEventListener("click", () => modal.close());
@@ -760,7 +770,12 @@ export function renderOverview(view) {
   view.querySelectorAll("[data-open]").forEach((b) =>
     b.addEventListener("click", () => {
       ui.open = b.dataset.open;
-      rerender(view, "year", "price", "compare");
+      // The signature opens with every season; closing it brings back those the page had.
+      if (ui.open === "signature") {
+        ui.pageSeasons = new Set(ui.seasons);
+        ui.seasons = new Set(signature.map((x) => x.season));
+      }
+      rerender(view, "year", "price", "compare", "signature");
     }),
   );
   view.querySelectorAll("[data-season]").forEach((b) =>
