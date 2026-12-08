@@ -254,7 +254,7 @@ function priceChart(canvas, state) {
   // Water: the water and the sewage charge as two lines, so it shows which of them went up; the tooltip adds them up.
   const water = ui.commodity === "water";
   const datasets = water
-    ? [line(t("waterCharge"), h.water, cssVar("--water")), line(t("sewerCharge"), h.sewer, cssVar("--water"), { borderDash: [6, 4], borderWidth: 2 })]
+    ? [line(t("waterCharge"), h.water, cssVar("--water")), line(t("sewerCharge"), h.sewer, cssVar("--water-2"), { borderWidth: 2 })]
     : [{ label: ui.commodity === "electricity" ? t("short.el-vt") : t(ui.commodity), data: h.unit, borderColor: cssVar(commodityColor[ui.commodity]), backgroundColor: cssVar(commodityColor[ui.commodity]), stepped: true, pointRadius: 0, borderWidth: 2.5 }];
   if (h.unitNt) datasets.push({ label: t("short.el-nt"), data: h.unitNt, borderColor: cssVar("--electricity-2"), backgroundColor: cssVar("--electricity-2"), stepped: true, pointRadius: 0, borderWidth: 2 });
   // The axis around the prices rather than from zero, which flattens every change; but at least 10 % of the price
