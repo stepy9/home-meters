@@ -528,3 +528,12 @@ select {
   #print-report .report-meta { color: #555; font-size: 9pt; margin: 0; }
   @page { margin: 15mm; }
 }
+/* Indoor temperature: a list of months from which a temperature applies, and one line to add another. */
+.indoor-row { grid-template-columns: 1fr auto auto; }
+.indoor-row:first-of-type { border-top: 1px solid var(--border); margin-top: 8px; }
+.indoor-add { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; align-items: center; margin-top: 12px; }
+.indoor-add .meter-input .unit { min-width: 0; }
+.indoor-add .meter-input input { min-width: 0; }
+@media (max-width: 560px) {
+  .indoor-add { grid-template-columns: 1fr 1fr; }
+}

@@ -1,7 +1,7 @@
 import { DEFAULT_ELECTRICITY_CO2, suggestGoals } from "../insights.js";
 import { COMMODITIES, CURRENCIES, METERS, mergeStates, normalizeState, setConfig, stateText } from "../data.js";
 import { cloudAvailable, cloudStatus, connectCloud, disconnectCloud, syncNow } from "../cloud.js";
-import { cur, fmtMonth, fmtTime, lang, t } from "../i18n.js";
+import { cur, fmtMonth, fmtMonthLong, fmtTime, lang, t } from "../i18n.js";
 import { getState, update } from "../store.js";
 import { bulkEnabled, setBulkEnabled } from "./bulk.js";
 import { reminderCalendar } from "../reminder.js";
@@ -187,16 +187,21 @@ export function renderSettings(view, rerender) {
       <div id="weather-results"></div>
       <h3 class="bulk-sub">${esc(t("indoorTitle"))}</h3>
       <p class="hint">${esc(t("indoorHint"))}</p>
-      ${(state.config.indoor ?? []).map((e, i) => `<p class="weather-place">${esc(t("indoorFrom", { month: fmtMonth(e.from) }))}: <strong>${esc(String(e.temp).replace(".", lang === "cs" ? "," : "."))} °C</strong> <button type="button" class="mp-link" data-indoor-delete="${i}">${esc(t("delete"))}</button></p>`).join("")}
-      <form id="indoor-add" novalidate>
-        <div class="two-cols">
-          <select id="indoor-month" aria-label="${esc(t("month"))}">${t("monthsLong").map((name, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${i + 1 === Number(currentMonth().slice(5)) ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
-          <select id="indoor-year" aria-label="${esc(t("year"))}">${Array.from({ length: 15 }, (_, i) => Number(currentMonth().slice(0, 4)) - i).map((y) => `<option value="${y}">${y}</option>`).join("")}</select>
-        </div>
-        <div class="weather-search">
+      ${(state.config.indoor ?? [])
+        .map(
+          (e, i) => `
+      <div class="offer-row indoor-row">
+        <span>${esc(fmtMonthLong(e.from))}</span>
+        <strong class="offer-cost">${esc(String(e.temp).replace(".", lang === "cs" ? "," : "."))} °C</strong>
+        <button type="button" class="mp-link" data-indoor-delete="${i}">${esc(t("delete"))}</button>
+      </div>`,
+        )
+        .join("")}
+      <form id="indoor-add" class="indoor-add" novalidate>
+        <select id="indoor-month" aria-label="${esc(t("month"))}">${t("monthsLong").map((name, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${i + 1 === Number(currentMonth().slice(5)) ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
+        <select id="indoor-year" aria-label="${esc(t("year"))}">${Array.from({ length: 15 }, (_, i) => Number(currentMonth().slice(0, 4)) - i).map((y) => `<option value="${y}">${y}</option>`).join("")}</select>
         <div class="meter-input"><input type="text" inputmode="decimal" id="indoor-temp" aria-label="${esc(t("indoorTemp"))}" placeholder="21" /><span class="unit">°C</span></div>
         <button type="submit" class="btn">${esc(t("indoorAdd"))}</button>
-        </div>
       </form>
     </section>
     </div>
