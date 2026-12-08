@@ -252,6 +252,12 @@ function priceChart(canvas, state) {
   const unit = ui.commodity === "water" ? `${cur()}/m³` : `${cur()}/kWh`;
   const datasets = [{ label: ui.commodity === "electricity" ? t("short.el-vt") : t(ui.commodity), data: h.unit, borderColor: cssVar(commodityColor[ui.commodity]), backgroundColor: cssVar(commodityColor[ui.commodity]), stepped: true, pointRadius: 0, borderWidth: 2.5 }];
   if (h.unitNt) datasets.push({ label: t("short.el-nt"), data: h.unitNt, borderColor: cssVar("--electricity-2"), backgroundColor: cssVar("--electricity-2"), stepped: true, pointRadius: 0, borderWidth: 2 });
+  // The axis around the prices rather than from zero, which flattens every change; but at least 10 % of the price
+  // either way, so a few hellers do not look like a jump.
+  const known = [...h.unit, ...(h.unitNt ?? [])].filter((v) => v != null);
+  const lo = Math.min(...known);
+  const hi = Math.max(...known);
+  const pad = Math.max((hi - lo) * 0.2, hi * 0.1);
   charts.push(
     new Chart(canvas, {
       type: "line",
@@ -260,7 +266,7 @@ function priceChart(canvas, state) {
         ...motion("price"),
         maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
-        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } }, y: { beginAtZero: true, ticks: { callback: (v) => fmt(v, 2) } } },
+        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } }, y: { suggestedMin: Math.max(0, lo - pad), suggestedMax: hi + pad / 2, beginAtZero: false, ticks: { callback: (v) => fmt(v, 2) } } },
         plugins: { legend: { display: datasets.length > 1, position: "bottom" }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y == null ? "–" : `${fmt(ctx.parsed.y, 2)} ${unit}`}` } } },
       },
     }),
