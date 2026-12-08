@@ -125,3 +125,8 @@ test("projectYear: missing months from last year at this year's pace", async () 
   assert.equal(projectYear(prev, prev), null);
   assert.equal(projectYear(cur, null), null);
 });
+
+test("indoor temperatures survive saving and loading, sorted, bad entries dropped", () => {
+  const s = setConfig(emptyState(), { indoor: [{ from: "2026-02", temp: 22 }, { from: "2024-10", temp: 21 }, { from: "2026-13", temp: 20 }, { from: "2025-01", temp: 50 }] });
+  assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s))).config.indoor, [{ from: "2024-10", temp: 21 }, { from: "2026-02", temp: 22 }]);
+});

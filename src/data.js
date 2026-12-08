@@ -127,7 +127,7 @@ export function normalizeState(raw) {
   if (c.location && isNumber(c.location.lat) && isNumber(c.location.lon)) state.config.location = { name: text(c.location.name, 120), lat: c.location.lat, lon: c.location.lon };
   if (Array.isArray(c.indoor))
     state.config.indoor = c.indoor
-      .filter((e) => e && /^d{4}-d{2}$/.test(e.from) && isNumber(e.temp) && e.temp >= 10 && e.temp <= 30)
+      .filter((e) => e && isMonth(e.from) && isNumber(e.temp) && e.temp >= 10 && e.temp <= 30)
       .map((e) => ({ from: e.from, temp: e.temp }))
       .sort((a, b) => a.from.localeCompare(b.from))
       .slice(0, 50);
