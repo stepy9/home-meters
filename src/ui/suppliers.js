@@ -23,6 +23,7 @@ import { DISTRIBUTORS, electricityPrice, gasPrice, regulatedYears } from "../reg
 import { fmtDate, fmtMonth, lang, t, cur } from "../i18n.js";
 import { getState, update } from "../store.js";
 import { esc, parseNumber, toast } from "./dom.js";
+import { infoTip, tipHeading, tipLabel } from "./info.js";
 import { commodityIcon } from "./icons.js";
 import { currentMonth } from "./month-picker.js";
 
@@ -165,10 +166,8 @@ function regulatedHtml(commodity) {
   const use = commodity === "gas" ? annualMWh("gas") : null;
   return `
     <details class="regulated" id="regulated">
-      <summary>${esc(t("regulatedTitle"))}</summary>
-      <p class="hint">${esc(t("regulatedHint", { years: years.length ? `${years[0]}–${years.at(-1)}` : "–" }))}</p>
-      <label class="field" for="rg-distributor">${esc(t("distributor"))}</label>
-      <p class="hint">${esc(t("distributorHint"))}</p>
+      <summary class="with-tip"><span>${esc(t("regulatedTitle"))}</span>${infoTip(t("regulatedHint", { years: years.length ? `${years[0]}–${years.at(-1)}` : "–" }))}</summary>
+      ${tipLabel(t("distributor"), t("distributorHint"), "rg-distributor")}
       <select id="rg-distributor" name="rg-distributor"><option value="">–</option>${DISTRIBUTORS[commodity].map((d) => `<option value="${d.id}" ${d.id === chosen ? "selected" : ""}>${esc(d.name)} – ${esc(t(d.hint))}</option>`).join("")}</select>
       ${
         commodity === "electricity"
@@ -261,7 +260,6 @@ function priceFormHtml(supplier, p) {
       <select id="pr-advancePeriod" name="advancePeriod">${Object.keys(ADVANCE_PERIODS).map((k) => `<option value="${k}" ${k === (last?.advancePeriod ?? "month") ? "selected" : ""}>${esc(t(`period.${k}`))}</option>`).join("")}</select>`
           : ""
       }
-      <p class="hint">${esc(t(c === "water" ? "priceHintWater" : "priceHint"))}</p>
       <p class="warn" id="pr-error" hidden></p>
       <div class="form-actions">
         ${p ? deleteButton("pr-delete") : ""}
@@ -333,10 +331,9 @@ function formHtml(commodity, s) {
           ? `
       <label class="field" for="sup-product">${esc(t("supplierProduct"))}</label>
       <input type="text" id="sup-product" name="product" value="${esc(s?.product ?? "")}" />
-      <label class="field">${esc(t("contractEndOptional"))}</label>
+      ${tipLabel(t("contractEndOptional"), t("contractEndHint"))}
       ${dateSelects("end", s?.contractEnd, { optional: true, years: range(thisYear() - 10, thisYear() + 6) })}
       <div class="btn-row fix-months">${FIX_MONTHS.map((n) => `<button type="button" class="btn small" data-fix-months="${n}">${esc(t("fixMonths", { n }))}</button>`).join("")}</div>
-      <p class="hint">${esc(t("contractEndHint"))}</p>
       <label class="field" for="sup-remind">${esc(t("remindBefore"))}</label>
       <select id="sup-remind" name="remindMonths">${REMIND_MONTHS.map((n) => `<option value="${n}" ${n === (s?.remindMonths ?? DEFAULT_REMIND_MONTHS) ? "selected" : ""}>${esc(t(n === 1 ? "remindMonth" : n < 5 ? "remindMonthsFew" : "remindMonthsMany", { n }))}</option>`).join("")}</select>
       <label class="field" for="sup-point">${esc(pointLabel(commodity))}</label>
@@ -382,8 +379,7 @@ export function suppliersHtml() {
   return `
     <div id="suppliers" class="suppliers">
       <section class="card">
-        <h2>${esc(t("suppliers"))}</h2>
-        <p class="hint">${esc(t("suppliersHint"))}</p>
+        ${tipHeading("h2", t("suppliers"), t("suppliersHint"))}
       </section>
       ${SUPPLIED.map((c) => `<section class="card">${groupHtml(state, c)}</section>`).join("")}
     </div>`;

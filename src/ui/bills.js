@@ -2,7 +2,8 @@ import { advanceBalance, billingPeriodOf } from "../costs.js";
 import { billsOf, deleteBill, monthAdd, setBill } from "../data.js";
 import { fmt, t, cur } from "../i18n.js";
 import { getState, update } from "../store.js";
-import { esc, infoTip, parseNumber, toast } from "./dom.js";
+import { esc, parseNumber, toast } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { currentMonth } from "./month-picker.js";
 
 // Bills as the supplier issued them, each beside what the app works out for the same months, so it shows whether
@@ -91,7 +92,7 @@ export function billsHtml(state, commodity) {
     .join("");
   return `
     <section class="card" id="bills">
-      <h2 class="with-tip">${esc(t("billsTitle"))}${infoTip(t("billsHint"))}</h2>
+      ${tipHeading("h2", t("billsTitle"), t("billsHint"))}
       ${rows}
       ${open ? formHtml(state, commodity, editing.id ? state.bills[editing.id] : null) : `<button type="button" class="btn small" data-add-bill="${commodity}">+ ${esc(t("billAdd"))}</button>`}
     </section>`;

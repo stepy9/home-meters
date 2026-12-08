@@ -3,6 +3,7 @@ import { METERS, setReading } from "../data.js";
 import { fmt, fmtMonth, t } from "../i18n.js";
 import { getState, update } from "../store.js";
 import { esc, toast } from "./dom.js";
+import { tipHeading } from "./info.js";
 
 // Shown on the entry screen only when switched on in the settings (per device; it is for catching up on history).
 const enabledKey = "home-meters-bulk";
@@ -75,8 +76,7 @@ function previewHtml(preview) {
 export function bulkHtml() {
   return `
     <details class="card bulk" id="bulk" ${ui.open ? "open" : ""}>
-      <summary><h2>${esc(t("bulkTitle"))}</h2></summary>
-      <p class="hint">${esc(t("bulkHint"))}</p>
+      <summary>${tipHeading("h2", t("bulkTitle"), t("bulkHint"))}</summary>
       <label class="btn bulk-file">${esc(t("bulkFile"))}<input type="file" id="bulk-file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden /></label>
       <textarea id="bulk-text" rows="6" spellcheck="false" autocapitalize="off" placeholder="${esc(t("bulkPlaceholder"))}">${esc(ui.text)}</textarea>
       <label class="check"><input type="checkbox" id="bulk-early" ${ui.earlyToPrevious ? "checked" : ""} />${esc(t("bulkEarly"))}</label>

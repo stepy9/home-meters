@@ -2,6 +2,7 @@ import { setConfig } from "../data.js";
 import { fmtMonthLong, t } from "../i18n.js";
 import { update } from "../store.js";
 import { esc, parseNumber, toast } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { currentMonth } from "./month-picker.js";
 
 // Settings: who lives in the house from which month (people and small children), a list and one form.
@@ -21,8 +22,7 @@ export function householdListHtml(state) {
     )
     .join("");
   return `
-      <h3 class="bulk-sub">${esc(t("peopleTitle"))}</h3>
-      <p class="hint">${esc(t("peopleHint"))}</p>
+      ${tipHeading("h3", t("peopleTitle"), t("peopleHint")).replace('class="with-tip"', 'class="bulk-sub with-tip"')}
       ${rows}
       <form id="people-add" class="past-add" novalidate>
         <select id="people-month" aria-label="${esc(t("month"))}">${t("monthsLong").map((name, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${i + 1 === Number(now.slice(5)) ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>

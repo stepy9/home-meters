@@ -5,6 +5,7 @@ import { getState, update } from "../store.js";
 import { bindBulk, bulkEnabled, bulkHtml } from "./bulk.js";
 import { bindMonthPicker, monthPickerHtml } from "./month-picker.js";
 import { cssVar, esc, parseNumber, toast } from "./dom.js";
+import { infoTip, tipLabel } from "./info.js";
 import { commodityIcon } from "./icons.js";
 import { noticesHtml } from "./notices.js";
 
@@ -57,8 +58,7 @@ function meterCard(state, meter) {
       <p class="hint used"></p>
       <p class="warn" hidden>${esc(t("lowerWarning"))}</p>
       <p class="warn unusual" hidden></p>
-      <label class="check"><input type="checkbox" name="swap" ${swapped ? "checked" : ""} />${esc(t("swap"))}</label>
-      <p class="hint swap-hint" ${swapped ? "" : "hidden"}>${esc(t("swapHint"))}</p>
+      <div class="field-tip"><label class="check"><input type="checkbox" name="swap" ${swapped ? "checked" : ""} />${esc(t("swap"))}</label>${infoTip(t("swapHint"), { opensRight: true })}</div>
       <div class="swap-fields" ${swapped ? "" : "hidden"}>
         <div><label class="field">${esc(t("oldFinal"))}</label><input type="text" inputmode="decimal" name="oldFinal" value="${swapped ? esc(current.oldFinal) : ""}" /></div>
         <div><label class="field">${esc(t("newStart"))}</label><input type="text" inputmode="decimal" name="newStart" value="${swapped ? esc(current.newStart) : "0"}" /></div>
@@ -80,7 +80,6 @@ function refreshCard(card) {
   const prev = readingBefore(state, meter.id, month);
   const swap = card.querySelector('[name="swap"]').checked;
   card.querySelector(".swap-fields").hidden = !swap;
-  card.querySelector(".swap-hint").hidden = !swap;
   // With a swap the top field is the new meter's state: the label says so.
   card.querySelector(".field[for]").textContent = swap ? t("swapValue") : prev ? t("previous", { value: `${fmt(prev.value, 3)} ${unitLabel(meter.unit)}`, month: fmtMonth(prev.month) }) : t("noPrevious");
   // A swap needs the old meter's final state before the use can be worked out.
@@ -125,12 +124,11 @@ export function renderEntry(view) {
         <span class="field">${esc(t("month"))}</span>
         ${monthPickerHtml(month, marked)}
         <p class="hint">${esc(t("entryHint"))}</p>
-        <label class="field" for="reading-date">${esc(t("readingDate"))}</label>
+        ${tipLabel(t("readingDate"), t("readingDateHint"), "reading-date")}
         <select id="reading-date">${(() => {
           const day = readingDay(state, meters);
           return [`<option value="" ${day ? "" : "selected"}>${esc(t("readingDateEnd"))}</option>`, ...readingDays(month).map((d) => `<option value="${d}" ${d === day ? "selected" : ""}>${esc(dayLabel(d))}</option>`)].join("");
         })()}</select>
-        <p class="hint">${esc(t("readingDateHint"))}</p>
       </section>
       ${meters.map((m) => meterCard(state, m)).join("")}
       <div class="form-actions">

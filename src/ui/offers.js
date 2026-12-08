@@ -2,7 +2,8 @@ import { compareOffers } from "../costs.js";
 import { TARIFFS, deleteOffer, isTwoTariff, setOffer } from "../data.js";
 import { fmt, t, cur } from "../i18n.js";
 import { getState, update } from "../store.js";
-import { esc, infoTip, parseNumber, toast } from "./dom.js";
+import { esc, parseNumber, toast } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { currentMonth } from "./month-picker.js";
 
 // Offers from other suppliers, priced on the last twelve months of consumption beside the current price list.
@@ -66,7 +67,7 @@ export function offersHtml(commodity) {
     : `<p class="hint">${esc(t("offerNoCurrent"))}</p>`;
   return `
     <section class="card" id="offers">
-      <h2 class="with-tip">${esc(t("offersTitle"))}${r.months ? infoTip(t("offersHint", { months: r.months, usage: fmt(r.usage, 0), unit })) : ""}</h2>
+      ${tipHeading("h2", t("offersTitle"), r.months ? t("offersHint", { months: r.months, usage: fmt(r.usage, 0), unit }) : "")}
       ${r.months ? "" : `<p class="hint">${esc(t("offersNoData"))}</p>`}
       ${r.months ? current + rows : ""}
       ${open ? formHtml(commodity, editing.id ? state.offers[editing.id] : null) : `<button type="button" class="btn small" data-add-offer="${commodity}">+ ${esc(t("offerAdd"))}</button>`}

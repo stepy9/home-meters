@@ -3,6 +3,7 @@ import { fmt, fmtMonth, fmtPct, t, cur } from "../i18n.js";
 import { getState, update } from "../store.js";
 import { upgradeImpact, upgradePayback } from "../upgrades.js";
 import { esc, parseNumber, toast } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { commodityIcon } from "./icons.js";
 import { currentMonth } from "./month-picker.js";
 
@@ -74,8 +75,7 @@ export function upgradesSettingsHtml() {
     .join("");
   return `
     <section class="card" id="upgrades">
-      <h2>${esc(t("upgradesTitle"))}</h2>
-      <p class="hint">${esc(t("upgradesHint"))}</p>
+      ${tipHeading("h2", t("upgradesTitle"), t("upgradesHint"))}
       ${rows}
       ${editing != null ? formHtml(editing ? state.upgrades[editing] : null) : `<button type="button" class="btn small" data-add-upgrade>+ ${esc(t("upgradeAdd"))}</button>`}
     </section>`;

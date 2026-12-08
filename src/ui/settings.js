@@ -13,6 +13,7 @@ import { csvExport } from "../household.js";
 import { reportYears } from "../report.js";
 import { printReport } from "./report.js";
 import { esc, parseNumber, toast } from "./dom.js";
+import { tipHeading, tipLabel } from "./info.js";
 import { bindSuppliers, suppliersHtml } from "./suppliers.js";
 import { bindUpgrades, upgradesSettingsHtml } from "./upgrades.js";
 import { cardFull, cardHidden, cardOrder, moveCard, resetLayout, setCardFull, setCardHidden } from "./layout.js";
@@ -133,58 +134,48 @@ export function renderSettings(view, rerender) {
     <div class="settings-content">
     <div class="settings-group" data-group="general" ${section === "general" ? "" : "hidden"}>
     <section class="card">
-      <h2>${esc(t("cloud"))}</h2>
-      <p class="hint">${esc(t("cloudHint"))}</p>
+      ${tipHeading("h2", t("cloud"), t("cloudHint"))}
       ${cloudHtml()}
     </section>
     <section class="card">
-      <h2>${esc(t("settingsMeters"))}</h2>
+      ${tipHeading("h2", t("settingsMeters"), t("activeHint"))}
       <div class="checks">${METERS.map((m) => `<label class="check"><input type="checkbox" data-active="${m.id}" ${state.config.active[m.id] ? "checked" : ""} />${esc(t(`meter.${m.id}`))}</label>`).join("")}</div>
-      <p class="hint">${esc(t("activeHint"))}</p>
-      <label class="field" for="gas-factor">${esc(t("gasFactor"))}</label>
+      ${tipLabel(t("gasFactor"), t("gasFactorHint"), "gas-factor")}
       <input type="text" inputmode="decimal" id="gas-factor" value="${esc(state.config.gasKwhFactor)}" />
-      <p class="hint">${esc(t("gasFactorHint"))}</p>
-      <label class="field" for="currency">${esc(t("currency"))}</label>
+      ${tipLabel(t("currency"), t("currencyHint"), "currency")}
       <select id="currency" class="short-input">${Object.entries(CURRENCIES).map(([code, sign]) => `<option value="${code}" ${code === state.config.currency ? "selected" : ""}>${code} (${esc(sign)})</option>`).join("")}</select>
-      <p class="hint">${esc(t("currencyHint"))}</p>
     </section>
     <section class="card">
-      <h2>${esc(t("goalsTitle"))}</h2>
-      <p class="hint">${esc(t("goalsHint"))}</p>
+      ${tipHeading("h2", t("goalsTitle"), `${t("goalsHint")}\n${t("goalsSuggestHint")}`)}
       <div class="btn-row"><button type="button" class="btn" id="goals-suggest">${esc(t("goalsSuggest"))}</button></div>
-      <p class="hint">${esc(t("goalsSuggestHint"))}</p>
       ${COMMODITIES.map((k) => `
         <span class="field">${esc(t(k))}</span>
         <div class="two-cols">
           <div class="meter-input"><input type="text" inputmode="decimal" data-goal="${k}" data-kind="usage" value="${state.config.goals?.[k]?.usage ?? ""}" aria-label="${esc(t(k))} ${esc(t("goalUsage"))}" placeholder="${esc(t("goalUsage"))}" /><span class="unit">${k === "electricity" ? "kWh" : "m³"}</span></div>
           <div class="meter-input"><input type="text" inputmode="decimal" data-goal="${k}" data-kind="cost" value="${state.config.goals?.[k]?.cost ?? ""}" aria-label="${esc(t(k))} ${esc(t("goalCost"))}" placeholder="${esc(t("goalCost"))}" /><span class="unit">${esc(cur())}</span></div>
         </div>`).join("")}
-      <label class="field" for="co2-el">${esc(t("co2Factor"))}</label>
+      ${tipLabel(t("co2Factor"), t("co2FactorHint", { value: DEFAULT_ELECTRICITY_CO2 }), "co2-el")}
       <div class="meter-input short-input"><input type="text" inputmode="decimal" id="co2-el" value="${state.config.co2Electricity ?? ""}" placeholder="${DEFAULT_ELECTRICITY_CO2}" /><span class="unit">kg/kWh</span></div>
-      <p class="hint">${esc(t("co2FactorHint", { value: DEFAULT_ELECTRICITY_CO2 }))}</p>
     </section>
     </div>
     ${group("suppliers", suppliersHtml())}
     <div class="settings-group" data-group="house" ${section === "house" ? "" : "hidden"}>
     <section class="card">
-      <h2>${esc(t("houseTitle"))}</h2>
-      <p class="hint">${esc(t("houseHint"))}</p>
+      ${tipHeading("h2", t("houseTitle"), t("houseHint"))}
       <label class="field" for="house-area">${esc(t("houseArea"))}</label>
       <div class="meter-input short-input"><input type="text" inputmode="decimal" id="house-area" value="${state.config.house?.area ?? ""}" /><span class="unit">m²</span></div>
       ${householdListHtml(state)}
     </section>
     ${upgradesSettingsHtml()}
     <section class="card" id="weather">
-      <h2>${esc(t("weatherTitle"))}</h2>
-      <p class="hint">${esc(t("weatherSettingsHint"))}</p>
+      ${tipHeading("h2", t("weatherTitle"), t("weatherSettingsHint"))}
       ${state.config.location ? `<p class="weather-place"><strong>${esc(state.config.location.name)}</strong> <button type="button" class="mp-link" id="weather-clear">${esc(t("delete"))}</button></p>` : ""}
       <form class="weather-search" id="weather-search" novalidate>
         <input type="search" id="weather-query" placeholder="${esc(t("weatherSearch"))}" autocomplete="off" enterkeyhint="search" />
         <button type="submit" class="btn">${esc(t("weatherFind"))}</button>
       </form>
       <div id="weather-results"></div>
-      <h3 class="bulk-sub">${esc(t("indoorTitle"))}</h3>
-      <p class="hint">${esc(t("indoorHint"))}</p>
+      ${tipHeading("h3", t("indoorTitle"), t("indoorHint")).replace('class="with-tip"', 'class="bulk-sub with-tip"')}
       ${(state.config.indoor ?? [])
         .map(
           (e, i) => `
@@ -206,25 +197,21 @@ export function renderSettings(view, rerender) {
     </div>
     <div class="settings-group" data-group="general" ${section === "general" ? "" : "hidden"}>
     <section class="card">
-      <h2>${esc(t("entrySettings"))}</h2>
+      ${tipHeading("h2", t("entrySettings"), t("bulkEnabledHint"))}
       <label class="check"><input type="checkbox" id="bulk-enabled" ${bulkEnabled() ? "checked" : ""} />${esc(t("bulkEnabled"))}</label>
-      <p class="hint">${esc(t("bulkEnabledHint"))}</p>
-      <h3 class="bulk-sub">${esc(t("calendarTitle"))}</h3>
+      ${tipHeading("h3", t("calendarTitle"), t("calendarHint")).replace('class="with-tip"', 'class="bulk-sub with-tip"')}
       <div class="two-cols">
         <select id="reminder-day" aria-label="${esc(t("day"))}">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${i + 1 === reminderDay() ? "selected" : ""}>${esc(t("calendarDay", { day: i + 1 }))}</option>`).join("")}</select>
         <button type="button" class="btn" id="reminder-ics">${esc(t("calendarDownload"))}</button>
       </div>
-      <p class="hint">${esc(t("calendarHint"))}</p>
     </section>
     <section class="card">
-      <h2>${esc(t("layoutTitle"))}</h2>
-      <p class="hint">${esc(t("layoutHint"))}</p>
+      ${tipHeading("h2", t("layoutTitle"), t("layoutHint"))}
       <ul class="layout-list" id="layout-list">${layoutRowsHtml()}</ul>
       <button type="button" class="mp-link" id="layout-reset">${esc(t("layoutReset"))}</button>
     </section>
     ${reportYears(state).length ? `<section class="card">
-      <h2>${esc(t("reportCard"))}</h2>
-      <p class="hint">${esc(t("reportHint"))}</p>
+      ${tipHeading("h2", t("reportCard"), t("reportHint"))}
       <div class="btn-row">
         <select id="report-year" class="short-input" aria-label="${esc(t("reportYear"))}">${reportYears(state).map((y) => `<option>${y}</option>`).join("")}</select>
         <button class="btn" id="report-print">${esc(t("reportPrint"))}</button>

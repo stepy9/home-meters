@@ -3,6 +3,7 @@ import { eventsOf } from "../events.js";
 import { fmtMonth, t } from "../i18n.js";
 import { update } from "../store.js";
 import { esc, toast } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { currentMonth } from "./month-picker.js";
 
 // Settings: time away from home and notes, a list and one form to add another.
@@ -30,8 +31,7 @@ export function eventsHtml(state) {
     .join("");
   return `
     <section class="card" id="events">
-      <h2>${esc(t("eventsTitle"))}</h2>
-      <p class="hint">${esc(t("eventsHint"))}</p>
+      ${tipHeading("h2", t("eventsTitle"), t("eventsHint"))}
       ${rows}
       <form id="event-add" class="event-add" novalidate>
         <label class="field" for="event-kind">${esc(t("eventKind"))}</label>

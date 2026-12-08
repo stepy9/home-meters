@@ -7,6 +7,7 @@ import { renderEntry, setEntryMonth } from "./ui/entry.js";
 import { dismissNotice } from "./ui/notices.js";
 import { leaveOverview, renderOverview } from "./ui/overview.js";
 import { renderSettings, setSettingsSection } from "./ui/settings.js";
+import { setupInfo } from "./ui/info.js";
 
 const icons = {
   entry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -121,21 +122,9 @@ function showSync() {
 }
 
 setLang(lang);
+setupInfo();
 // "Enter" on the missing-reading reminder: the entry screen at that month.
 document.addEventListener("click", (event) => {
-  // An ⓘ opens its text; a tap anywhere else closes any open one.
-  const tip = event.target.closest(".info-tip");
-  document.querySelectorAll(".info-tip[aria-expanded=true]").forEach((b) => {
-    if (b === tip) return;
-    b.setAttribute("aria-expanded", "false");
-    b.nextElementSibling.hidden = true;
-  });
-  if (tip) {
-    const open = tip.getAttribute("aria-expanded") !== "true";
-    tip.setAttribute("aria-expanded", String(open));
-    tip.nextElementSibling.hidden = !open;
-    return;
-  }
   const link = event.target.closest("[data-settings-section]");
   if (link) setSettingsSection(link.dataset.settingsSection);
   const close = event.target.closest("[data-dismiss]");

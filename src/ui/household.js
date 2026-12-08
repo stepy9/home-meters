@@ -3,6 +3,7 @@ import { SUPPLIED, byYear, monthAdd, yearTotal } from "../data.js";
 import { benchmarks, householdAt, householdCosts } from "../household.js";
 import { fmt, fmtPct, t, cur } from "../i18n.js";
 import { cssVar, esc } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { commodityIcon } from "./icons.js";
 import { currentMonth } from "./month-picker.js";
 
@@ -50,7 +51,7 @@ function benchmarkHtml(state) {
   if (b.water)
     rows.push(`<div class="bench-row"><span class="bench-icon" style="color:${color("water")}">${commodityIcon("water")}</span><div><strong>${fmt(b.water.litresPerDay, 0)} l ${esc(t("perPersonDay"))}</strong> <span class="hint">(${fmt(b.water.perPerson, 1)} m³ ${esc(t("perPersonYear"))})</span>${months(b.water.months)}<div class="hint">${esc(t("bench.water", { pct: fmtPct(b.water.ratio - 1) }))}</div>${waterSeasons(b.water)}</div></div>`);
   const house = [area && `${fmt(area, 0)} m²`, people && t("benchPeople", { people }), children && t("benchChildren", { children })].filter(Boolean).join(" · ");
-  return `<section class="card"><h2>${esc(t("benchTitle"))}</h2><p class="hint">${esc(t("benchHint", { house }))}</p>${rows.join("") || `<p class="hint">${esc(t("noData"))}</p>`}</section>`;
+  return `<section class="card">${tipHeading("h2", t("benchTitle"), t("benchHint", { house }))}${rows.join("") || `<p class="hint">${esc(t("noData"))}</p>`}</section>`;
 }
 
 export function householdHtml(state) {

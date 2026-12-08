@@ -305,7 +305,7 @@ td small { display: block; font-size: 11px; }
 
 .bulk summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 .bulk summary::-webkit-details-marker { display: none; }
-.bulk summary h2 { margin: 0; }
+.bulk summary h2 { flex: 1; margin: 0 8px 0 0; }
 .bulk summary::after { content: "›"; font-size: 22px; color: var(--muted); transition: transform 0.2s; }
 .bulk[open] summary::after { transform: rotate(90deg); }
 .bulk textarea {
@@ -496,14 +496,31 @@ select {
 .toggle-chip .toggle-box { width: 16px; height: 16px; border: 2px solid var(--muted); border-radius: 4px; }
 .toggle-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .toggle-chip[aria-pressed="true"] .toggle-box { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--surface); }
-.chart-note { margin: -4px 0 8px; }
 .info-note { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; color: var(--muted); }
 .info-note a { color: var(--accent); font-weight: 600; }
-/* An ⓘ by a heading; tapping it shows the explanation under the heading. */
-.with-tip { display: flex; align-items: center; gap: 8px; position: relative; }
-.info-tip { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1.5px solid var(--muted); background: none; color: var(--muted); font: italic 700 12px/1 Georgia, serif; cursor: pointer; }
-.info-tip[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-.info-tip-text { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--text); }
+/* An ⓘ with its explanation, as in indoor-log: a panel under it on hover or focus; on a phone a sheet (info.js). */
+.with-tip { display: flex; align-items: center; gap: 8px; }
+.with-tip > span:first-child { flex: 1; }
+.card-head .tile-info { margin-top: 3px; }
+.field-tip { display: flex; align-items: center; gap: 6px; }
+.field-tip label.field, .field-tip .field { margin-right: 0; }
+.field-tip .field { display: inline-block; }
+.tile-info { position: relative; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 50%; color: var(--muted); font: italic 700 11px/1 Georgia, serif; cursor: help; user-select: none; }
+.tile-info:hover, .tile-info:focus-visible, .tile-info:focus { color: var(--text); border-color: var(--text); outline: none; }
+.tile-info-text { position: absolute; top: calc(100% + 6px); right: -8px; z-index: 30; width: max-content; max-width: min(320px, 80vw); padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); font: normal 400 13px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; gap: 8px; text-align: left; white-space: normal; visibility: hidden; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.tile-info.opens-right .tile-info-text { left: -8px; right: auto; }
+.tile-info:hover .tile-info-text, .tile-info:focus .tile-info-text { visibility: visible; opacity: 1; pointer-events: auto; }
+.tile-info-intro { color: var(--muted); }
+.tile-info-table { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+.tile-info-term { font-weight: 700; }
+.tile-info-note { padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted); }
+.tile-info-note + .tile-info-note { padding-top: 0; border-top: 0; }
+@media (max-width: 640px) { .tile-info-text { display: none; } .tile-info { width: 20px; height: 20px; font-size: 12px; } }
+.info-sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: 100%; max-height: 80vh; margin: 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); border: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface); color: var(--text); overflow: auto; }
+.info-sheet::backdrop { background: rgb(0 0 0 / 0.5); }
+.info-sheet-head { display: flex; align-items: flex-start; gap: 8px; }
+.info-sheet-head h2 { flex: 1; margin: 0 0 10px; font-size: 17px; }
+.info-sheet-text { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
 .bulk-file { display: inline-block; margin: 0 0 8px; cursor: pointer; }
 .goal { margin: 4px 0 12px; }
 .goal-line { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 6px; }

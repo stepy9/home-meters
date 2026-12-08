@@ -3,6 +3,7 @@ import { COMMODITIES, SUPPLIED, toQuarters, priceAt, supplierAt, suppliersOf, up
 import { fmt, fmtMonth, fmtPct, t, unitLabel, cur } from "../i18n.js";
 import { getState } from "../store.js";
 import { cssVar, esc } from "./dom.js";
+import { tipHeading } from "./info.js";
 import { commodityIcon } from "./icons.js";
 import { advanceBalance, billingPeriod, commodityCosts, forecastBilling } from "../costs.js";
 import { currentMonth } from "./month-picker.js";
@@ -365,8 +366,7 @@ function forecastHtml(state) {
   const suggest = a.suggested != null && a.now != null && Math.abs(a.suggested - a.now) >= 100;
   return `
     <section class="card">
-      <h2>${esc(t("forecastTitle", { period: periodLabel(f.period) }))}</h2>
-      <p class="hint">${esc(t("forecastHint", { actual: f.actualMonths, estimated: f.estimatedMonths }))}</p>
+      ${tipHeading("h2", t("forecastTitle", { period: periodLabel(f.period) }), t("forecastHint", { actual: f.actualMonths, estimated: f.estimatedMonths }))}
       <div class="stats">${cells.join("")}</div>
       ${suggest ? `<p class="suggest ${a.suggested > a.now ? "up" : "down"}">${esc(t("forecastAdvance", { suggested: fmt(a.suggested, 0), now: fmt(a.now, 0), per: t(`per.${a.per}`) }))}</p>` : ""}
     </section>`;
@@ -379,6 +379,7 @@ function insightsHtml(state) {
   const kind = ui.money ? "cost" : "usage";
   const unit = ui.money ? cur() : ui.commodity === "electricity" ? "kWh" : "m³";
   const parts = [];
+  let tip = "";
   const g = goalProgress(state, ui.commodity, kind, year);
   if (g) {
     const ahead = g.actual > g.expected;
@@ -403,7 +404,7 @@ function insightsHtml(state) {
       const money = (v) => (h.priced ? ` · ${fmt(v, 0)} ${cur()}` : "");
       stats.push(stat(t("gasHeating"), `${fmt(h.heating, 0)} m³`, esc(`${fmt(share * 100, 0)} %${money(h.heatingCost)}`)));
       stats.push(stat(t("gasOther"), `${fmt(h.other, 0)} m³`, esc(`${t("gasOtherSub", { base: fmt(h.base, 0) })}${money(h.otherCost)}`)));
-      parts.push(`<p class="hint">${esc(t("gasSplitHint", { year: h.baseYear, months: h.months }))}</p>`);
+      tip = t("gasSplitHint", { year: h.baseYear, months: h.months });
     }
   }
   const e = ui.commodity !== "water" ? emissions(state, year) : null;
@@ -411,7 +412,7 @@ function insightsHtml(state) {
   if (kg != null) stats.push(stat(t("co2", { year }), `${fmt(kg / 1000, 2)} t`, esc(t("co2Sub", { total: fmt(e.total / 1000, 2) }))));
   if (stats.length) parts.push(`<div class="stats">${stats.join("")}</div>`);
   if (weatherOn()) return "";
-  return `<section class="card"><h2>${esc(t("insightsTitle", { year }))}</h2>${parts.join("")}${g ? "" : `<p class="hint">${esc(t("goalNone"))} <a href="#settings" data-settings-section="general">${esc(t("tabSettings"))}</a></p>`}</section>`;
+  return `<section class="card">${tipHeading("h2", t("insightsTitle", { year }), tip)}${parts.join("")}${g ? "" : `<p class="hint">${esc(t("goalNone"))} <a href="#settings" data-settings-section="general">${esc(t("tabSettings"))}</a></p>`}</section>`;
 }
 
 // The current supplier, with the contract end and current prices; a hint to add one when there is none.
@@ -430,7 +431,7 @@ function heatingFactorsHtml(f, state) {
   const period = f.from === f.to ? fmtMonth(f.from) : `${fmtMonth(f.from)} – ${fmtMonth(f.to)}`;
   return `
     <section class="card">
-      <h2>${esc(t("factorsTitle"))}</h2>
+      ${tipHeading("h2", t("factorsTitle"), t("factorsHint"))}
       <p class="hint">${esc(t("factorsPeriod", { period, before: fmt(f.before * k, 0), after: fmt(f.after * k, 0), unit }))}</p>
       ${row(t("factorsWeather"), f.weather, t(f.coldChange > 0.005 ? "factorsColder" : f.coldChange < -0.005 ? "factorsWarmer" : "factorsSameWeather", { pct: fmtPct(Math.abs(f.coldChange)) }))}
       ${row(t("factorsIndoor"), f.indoor, sameTemps ? t("factorsSameIndoor", { temp: temps(f.tempAfter) }) : t("factorsIndoorChange", { before: temps(f.tempBefore), after: temps(f.tempAfter) }))}
@@ -439,7 +440,6 @@ function heatingFactorsHtml(f, state) {
         <strong>${esc(t("factorsTotal"))}</strong>
         <strong class="offer-cost">${esc(amount(f.after - f.before))}</strong>
       </div>
-      <p class="hint">${esc(t("factorsHint"))}</p>
     </section>`;
 }
 
@@ -471,11 +471,10 @@ function signatureHtml(list, state) {
     .join("");
   return `
     <section class="card">
-      <h2>${esc(t("signatureTitle"))}</h2>
+      ${tipHeading("h2", t("signatureTitle"), t("signatureHint", { limit: SIGNATURE_LIMIT }))}
       ${chips}
       <div class="chart-box"><canvas id="signature-chart"></canvas></div>
       ${rows}
-      <p class="hint">${esc(t("signatureHint", { limit: SIGNATURE_LIMIT }))}</p>
     </section>`;
 }
 
@@ -575,7 +574,7 @@ export function renderOverview(view) {
   // Gas against the weather: per 100 degree days, heating months only, once the weather is in.
   let weatherNote = "";
   // With the weather in, the note goes into the chart card it explains.
-  let weatherInCard = "";
+  let weatherTip = "";
   if (weatherOn()) {
     const location = state.config.location;
     const months = [...consumption.keys()].sort();
@@ -584,7 +583,7 @@ export function renderOverview(view) {
       loadWeather(location, months[0], months.at(-1), () => renderOverview(view));
       if (weather.data) {
         consumption = perDegreeDays(consumption, degreeDaysAt(weather.data, state.config.indoor));
-        weatherInCard = `<p class="hint chart-note">${esc(t("weatherHint", { place: location.name }))}</p>`;
+        weatherTip = t("weatherHint", { place: location.name });
       } else {
         weatherNote = `<p class="info-note">${esc(weather.error ? t("weatherError", { error: weather.error }) : t("weatherLoading"))}</p>`;
         consumption = new Map();
@@ -652,8 +651,7 @@ export function renderOverview(view) {
     insights: () => insightsHtml(state),
     year: () => (years.length ? `
       <section class="card">
-        <h2>${esc(t(ui.money ? (ui.quarters ? "quarterCosts" : "yearCosts") : ui.quarters ? "quarterChart" : "yearChart"))}</h2>
-        ${weatherInCard}
+        ${tipHeading("h2", t(ui.money ? (ui.quarters ? "quarterCosts" : "yearCosts") : ui.quarters ? "quarterChart" : "yearChart"), weatherTip)}
         ${yearChips("data-year", (y) => y === ui.year, () => cssVar("--text"))}
         ${statsHtml(table, ui.year, state)}
         <div class="chart-box" style="margin-top:12px"><canvas id="year-chart"></canvas></div>
