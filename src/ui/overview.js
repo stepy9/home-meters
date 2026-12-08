@@ -89,6 +89,8 @@ function chartDefaults() {
   Chart.defaults.color = cssVar("--muted");
   Chart.defaults.borderColor = cssVar("--border");
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  // A legend swatch about the size of the text, not the library's 40 px bar.
+  Object.assign(Chart.defaults.plugins.legend.labels, { boxWidth: 10, boxHeight: 10, borderRadius: 2, useBorderRadius: true });
 }
 
 const axis = () => ({
