@@ -140,6 +140,9 @@ export function normalizeState(raw) {
   state.config.co2Electricity = positive(c.co2Electricity);
   for (const k of ["electricity", "gas"]) if (typeof c.distributor?.[k] === "string") state.config.distributor[k] = text(c.distributor[k], 20);
   if (isNumber(c.updatedAt)) state.config.updatedAt = c.updatedAt;
+  // Settings this version does not know (added by a newer one) are kept as they are, so syncing from an older
+  // version on another device does not drop them.
+  for (const [k, v] of Object.entries(c)) if (!(k in state.config) && v !== undefined) state.config[k] = v;
   return state;
 }
 

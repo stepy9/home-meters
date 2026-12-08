@@ -130,3 +130,13 @@ test("indoor temperatures survive saving and loading, sorted, bad entries droppe
   const s = setConfig(emptyState(), { indoor: [{ from: "2026-02", temp: 22 }, { from: "2024-10", temp: 21 }, { from: "2026-13", temp: 20 }, { from: "2025-01", temp: 50 }] });
   assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s))).config.indoor, [{ from: "2024-10", temp: 21 }, { from: "2026-02", temp: 22 }]);
 });
+
+test("settings a newer version added are kept through loading, a change and a merge", () => {
+  const raw = JSON.parse(JSON.stringify(emptyState()));
+  Object.assign(raw.config, { futureSetting: { a: [1, 2] }, updatedAt: 5 });
+  const loaded = normalizeState(raw);
+  assert.deepEqual(loaded.config.futureSetting, { a: [1, 2] });
+  const changed = setConfig(loaded, { currency: "EUR" }, 10);
+  assert.deepEqual(changed.config.futureSetting, { a: [1, 2] });
+  assert.deepEqual(normalizeState(JSON.parse(stateText(mergeStates(emptyState(), changed)))).config.futureSetting, { a: [1, 2] });
+});
