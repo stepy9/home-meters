@@ -56,8 +56,34 @@ export const CHILD_WEIGHT = 0.7;
 // Months without watering the garden: October to April.
 const WINTER = new Set(["10", "11", "12", "01", "02", "03", "04"]);
 
-// Water a day per person over the given months of the last year: { litresPerDay, months }.
-function waterPerDay(state, month, people, keep) {
+// The household in a month: an earlier one from config.pastHousehold ([{ to (month, inclusive), people, children }])
+// when the month falls in it, else the current one from config.house. { people, children } or null.
+export function householdAt(state, month) {
+  const past = (state.config.pastHousehold ?? []).filter((e) => month <= e.to).sort((a, b) => a.to.localeCompare(b.to))[0];
+  const { people, children } = past ?? state.config.house ?? {};
+  return people ? { people, children: Math.min(children ?? 0, people) } : null;
+}
+
+// People as adults in a month: small children count less. null when the household is not set.
+export function peopleAt(state, month) {
+  const h = householdAt(state, month);
+  return h ? h.people - h.children * (1 - CHILD_WEIGHT) : null;
+}
+
+// Consumption per person: each month divided by the people of that month (months without them are left out).
+export function perPerson(state, consumption) {
+  const out = new Map();
+  for (const [month, row] of consumption) {
+    const p = peopleAt(state, month);
+    if (!p) continue;
+    out.set(month, { ...row, total: row.total / p, parts: Object.fromEntries(Object.entries(row.parts ?? {}).map(([k, v]) => [k, v / p])) });
+  }
+  return out;
+}
+
+// Water a day per person over the given months of the last year, each month with its own people:
+// { litresPerDay, months }.
+function waterPerDay(state, month, keep) {
   const used = commodityConsumption(state, "water");
   let total = 0;
   let days = 0;
@@ -65,18 +91,25 @@ function waterPerDay(state, month, people, keep) {
   for (let k = 0; k < 12; k++) {
     const m = monthAdd(month, -k);
     const row = used.get(m);
-    if (!row || !keep(m.slice(5))) continue;
+    const people = peopleAt(state, m);
+    if (!row || !people || !keep(m.slice(5))) continue;
     total += row.total;
-    days += new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate();
+    days += new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate() * people;
     months += 1;
   }
-  return months ? { litresPerDay: (total * 1000) / days / people, months } : null;
+  return months ? { litresPerDay: (total * 1000) / days, months } : null;
+}
+
+// The people over the twelve months up to a month, on average (each month with its own household).
+function averagePeople(state, month) {
+  const list = Array.from({ length: 12 }, (_, k) => peopleAt(state, monthAdd(month, -k))).filter(Boolean);
+  return list.length ? list.reduce((s, v) => s + v, 0) / list.length : null;
 }
 
 export function benchmarks(state, month) {
-  const { area, children } = state.config.house ?? {};
-  // People as adults: small children count less.
-  const people = state.config.house?.people ? state.config.house.people - Math.min(children ?? 0, state.config.house.people) * (1 - CHILD_WEIGHT) : null;
+  const { area } = state.config.house ?? {};
+  // People as adults (small children count less), on average over the year when the household changed.
+  const people = averagePeople(state, month);
   const use = lastYearUse(state, month);
   const out = {};
   if (use.gas.perYear != null && area) {
@@ -85,8 +118,8 @@ export function benchmarks(state, month) {
   }
   if (use.water.perYear != null && people) {
     const litres = (use.water.perYear * 1000) / 365 / people;
-    const winter = waterPerDay(state, month, people, (mm) => WINTER.has(mm));
-    const summer = waterPerDay(state, month, people, (mm) => !WINTER.has(mm));
+    const winter = waterPerDay(state, month, (mm) => WINTER.has(mm));
+    const summer = waterPerDay(state, month, (mm) => !WINTER.has(mm));
     out.water = { perPerson: use.water.perYear / people, litresPerDay: litres, months: use.water.months, ratio: litres / WATER_LITRES_PER_DAY, winter, summer };
   }
   if (use.electricity.perYear != null && people) {

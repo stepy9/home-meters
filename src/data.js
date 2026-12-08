@@ -37,6 +37,8 @@ export const defaultConfig = () => ({
   location: null,
   // The temperature the house is heated to, from a month on: [{ from: "YYYY-MM", temp }]; empty takes 19 °C.
   indoor: [],
+  // Earlier households, before config.house: [{ to (month, inclusive), people, children }].
+  pastHousehold: [],
   // Time away from home and notes, see events.js.
   events: [],
   // The house, for use per m² and per person: { area (m², heated), people, children (of them under six) }.
@@ -135,6 +137,12 @@ export function normalizeState(raw) {
       .sort((a, b) => a.from.localeCompare(b.from))
       .slice(0, 50);
   state.config.events = cleanEvents(c.events);
+  if (Array.isArray(c.pastHousehold))
+    state.config.pastHousehold = c.pastHousehold
+      .filter((e) => e && isMonth(e.to) && Number.isInteger(e.people) && e.people > 0 && e.people < 50)
+      .map((e) => ({ to: e.to, people: e.people, children: Number.isInteger(e.children) && e.children >= 0 ? Math.min(e.children, e.people) : 0 }))
+      .sort((a, b) => a.to.localeCompare(b.to))
+      .slice(0, 50);
   for (const k of SUPPLIED) if (Number.isInteger(c.billingEnd?.[k]) && c.billingEnd[k] >= 1 && c.billingEnd[k] <= 12) state.config.billingEnd[k] = c.billingEnd[k];
   for (const k of SUPPLIED) if (BILLING_MONTHS.includes(c.billingMonths?.[k])) state.config.billingMonths[k] = c.billingMonths[k];
   for (const k of SUPPLIED) if (typeof c.billingSkipsAdvance?.[k] === "boolean") state.config.billingSkipsAdvance[k] = c.billingSkipsAdvance[k];

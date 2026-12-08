@@ -539,3 +539,9 @@ select {
 }
 /* What changed heating: one row per part, the total underlined. */
 .factor-total { border-bottom: 0; border-top: 2px solid var(--border); }
+/* Earlier households: until month, year, people, children and add on one line. */
+.past-add { display: grid; grid-template-columns: 1.4fr 1fr 80px 90px auto; gap: 8px; align-items: center; margin-top: 12px; }
+.past-add input { min-width: 0; min-height: 44px; font-size: 17px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+@media (max-width: 560px) {
+  .past-add { grid-template-columns: 1fr 1fr; }
+}

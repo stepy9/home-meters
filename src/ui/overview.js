@@ -13,7 +13,7 @@ import { bindOffers, offersHtml } from "./offers.js";
 import { upgradesOverviewHtml } from "./upgrades.js";
 import { drawHousehold, householdHtml } from "./household.js";
 import { bindBills, billsHtml } from "./bills.js";
-import { priceHistory } from "../household.js";
+import { perPerson, priceHistory } from "../household.js";
 import { degreeDaysAt, monthlyDegreeDays, perDegreeDays } from "../weather.js";
 import { cardFull, cardHidden, cardOrder } from "./layout.js";
 import { heatingFactors } from "../heating-factors.js";
@@ -32,7 +32,7 @@ const saved = (() => {
 })();
 // money: costs in Kč instead of consumption.
 // quarters: charts and table by quarter instead of by month.
-const ui = { commodity: saved.commodity ?? "electricity", gasInKwh: saved.gasInKwh ?? false, gasWeather: saved.gasWeather ?? false, money: saved.money ?? false, quarters: saved.quarters ?? false, year: null, compared: null, open: null };
+const ui = { commodity: saved.commodity ?? "electricity", gasInKwh: saved.gasInKwh ?? false, gasWeather: saved.gasWeather ?? false, money: saved.money ?? false, quarters: saved.quarters ?? false, perPerson: saved.perPerson ?? false, year: null, compared: null, open: null };
 // Years a card shows on the page: older ones only crowd the chart and the table. The maximized card (a modal) shows all.
 const RECENT_YEARS = 5;
 const recent = (years) => years.slice(0, RECENT_YEARS);
@@ -40,7 +40,7 @@ const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
 const periodLabels = () => (ui.quarters ? QUARTERS : t("months"));
 const remember = () => {
   try {
-    localStorage.setItem(viewKey, JSON.stringify({ commodity: ui.commodity, gasInKwh: ui.gasInKwh, gasWeather: ui.gasWeather, money: ui.money, quarters: ui.quarters }));
+    localStorage.setItem(viewKey, JSON.stringify({ commodity: ui.commodity, gasInKwh: ui.gasInKwh, gasWeather: ui.gasWeather, money: ui.money, quarters: ui.quarters, perPerson: ui.perPerson }));
   } catch {}
 };
 
@@ -64,7 +64,10 @@ const yearColor = (years, year) => {
 };
 
 const weatherOn = () => ui.commodity === "gas" && ui.gasWeather && !ui.money;
-const unitOf = () =>
+// Electricity and water per person, when the household is set: years compare though the family changed.
+const perPersonOn = (state) => ui.perPerson && ui.commodity !== "gas" && !!state.config.house?.people;
+const unitOf = () => baseUnit() + (perPersonOn(getState()) ? ` / ${t("perPersonShort")}` : "");
+const baseUnit = () =>
   ui.money ? cur() : ui.commodity === "electricity" ? "kWh" : ui.commodity === "gas" && ui.gasInKwh ? (weatherOn() ? t("perDD", { unit: "kWh" }) : "kWh") : weatherOn() ? t("perDD", { unit: "m³" }) : "m³";
 
 // Degree days for the place in the settings, fetched once per place and kept while the app is open.
@@ -554,6 +557,7 @@ export function renderOverview(view) {
       else missingPrices += 1;
     }
   } else consumption = commodityConsumption(state, ui.commodity, { gasInKwh: ui.gasInKwh });
+  if (perPersonOn(state)) consumption = perPerson(state, consumption);
   // Gas against the weather: per 100 degree days, heating months only, once the weather is in.
   let weatherNote = "";
   // With the weather in, the note goes into the chart card it explains.
@@ -602,7 +606,11 @@ export function renderOverview(view) {
       : "";
   const periodToggle = `<div class="segmented">${[false, true].map((q) => `<button type="button" data-quarters="${q}" aria-pressed="${q === ui.quarters}">${esc(t(q ? "viewQuarters" : "viewMonths"))}</button>`).join("")}</div>`;
   // All the view switches in one toolbar: one row on a wide screen, wrapping on a phone.
-  const unitToggle = `<div class="toolbar">${moneyToggle}${periodToggle}${gasToggle}</div>`;
+  const personToggle =
+    ui.commodity !== "gas" && ui.commodity !== "home" && state.config.house?.people
+      ? `<button type="button" class="toggle-chip" data-per-person aria-pressed="${ui.perPerson}"><span class="toggle-box" aria-hidden="true"></span>${esc(t("perPersonToggle"))}</button>`
+      : "";
+  const unitToggle = `<div class="toolbar">${moneyToggle}${periodToggle}${gasToggle}${personToggle}</div>`;
   const yearChips = (attr, isOn, color, list = years) =>
     `<div class="chips">${list.map((y) => `<button type="button" class="chip" ${attr}="${y}" aria-pressed="${isOn(y)}" style="color:${color(y)}">${y}</button>`).join("")}</div>`;
 
@@ -712,6 +720,11 @@ export function renderOverview(view) {
       renderOverview(view);
     }),
   );
+  view.querySelector("[data-per-person]")?.addEventListener("click", () => {
+    ui.perPerson = !ui.perPerson;
+    remember();
+    renderOverview(view);
+  });
   view.querySelector("[data-gas-weather]")?.addEventListener("click", () => {
     ui.gasWeather = !ui.gasWeather;
     ui.compared = null;

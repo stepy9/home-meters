@@ -83,3 +83,16 @@ test("small children count as 0.7, and water splits into winter and summer", () 
   assert.equal(w.summer.months, 5);
   assert.ok(w.summer.litresPerDay > w.winter.litresPerDay * 1.9);
 });
+
+test("people per month from earlier households, and use per person", async () => {
+  const { householdAt, peopleAt, perPerson } = await import("../src/household.js");
+  const { emptyState, setConfig } = await import("../src/data.js");
+  const s = setConfig(emptyState(), { house: { people: 4, children: 1 }, pastHousehold: [{ to: "2025-03", people: 3, children: 1 }, { to: "2023-12", people: 2, children: 0 }] });
+  assert.deepEqual(householdAt(s, "2023-06"), { people: 2, children: 0 });
+  assert.deepEqual(householdAt(s, "2024-01"), { people: 3, children: 1 });
+  assert.deepEqual(householdAt(s, "2025-04"), { people: 4, children: 1 });
+  assert.ok(Math.abs(peopleAt(s, "2025-01") - 2.7) < 1e-9);
+  const per = perPerson(s, new Map([["2023-06", { total: 10, parts: { water: 10 } }]]));
+  assert.equal(per.get("2023-06").total, 5);
+  assert.equal(per.get("2023-06").parts.water, 5);
+});

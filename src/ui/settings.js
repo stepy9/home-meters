@@ -8,6 +8,7 @@ import { reminderCalendar } from "../reminder.js";
 import { searchPlaces } from "../weather.js";
 import { currentMonth } from "./month-picker.js";
 import { bindEvents, eventsHtml } from "./events.js";
+import { bindPastHousehold, pastHouseholdHtml } from "./past-household.js";
 import { csvExport } from "../household.js";
 import { reportYears } from "../report.js";
 import { printReport } from "./report.js";
@@ -175,6 +176,7 @@ export function renderSettings(view, rerender) {
       <label class="field" for="house-children">${esc(t("houseChildren"))}</label>
       <input type="text" inputmode="numeric" id="house-children" class="short-input" value="${state.config.house?.children ?? ""}" />
       <p class="hint">${esc(t("houseChildrenHint"))}</p>
+      ${pastHouseholdHtml(state)}
     </section>
     ${upgradesSettingsHtml()}
     <section class="card" id="weather">
@@ -266,6 +268,7 @@ export function renderSettings(view, rerender) {
   bindUpgrades(view, rerender);
   view.querySelector("#weather-clear")?.addEventListener("click", () => update((s) => setConfig(s, { location: null })));
   bindEvents(view);
+  bindPastHousehold(view);
   view.querySelectorAll("[data-indoor-delete]").forEach((b) =>
     b.addEventListener("click", () => update((s) => setConfig(s, { indoor: s.config.indoor.filter((_, i) => i !== Number(b.dataset.indoorDelete)) }))),
   );
