@@ -89,7 +89,22 @@ const axis = () => ({
   x: { grid: { display: false } },
   y: { beginAtZero: true, ticks: { callback: (v) => fmt(v, 0) } },
 });
-const tooltip = { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y == null ? "–" : `${fmtVal(ctx.parsed.y)} ${unitOf()}`}` } };
+// Gas with the weather loaded: the period's mean outdoor temperature (a quarter's as the mean of its months).
+function meanTemp(year, index) {
+  if (ui.commodity !== "gas" || !weather.data || !year) return null;
+  const months = ui.quarters ? [1, 2, 3].map((i) => index * 3 + i) : [index + 1];
+  const means = months.map((m) => weather.data.get(`${year}-${String(m).padStart(2, "0")}`)?.mean).filter((v) => v != null);
+  return means.length ? means.reduce((s, v) => s + v, 0) / means.length : null;
+}
+const tooltip = {
+  callbacks: {
+    label: (ctx) => {
+      const year = ctx.chart.canvas.id === "year-chart" ? ui.year : Number(ctx.dataset.label);
+      const temp = meanTemp(year, ctx.dataIndex);
+      return `${ctx.dataset.label}: ${ctx.parsed.y == null ? "–" : `${fmtVal(ctx.parsed.y)} ${unitOf()}`}${temp == null ? "" : ` · ${fmt(temp, 1)} °C`}`;
+    },
+  },
+};
 
 // A dashed line before the month a supplier started in the shown year, with the supplier's name at the top.
 const supplierMarks = (marks) => ({

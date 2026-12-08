@@ -15,20 +15,23 @@ export function degreeDays(days) {
   return new Map([...heatingDays(days)].map(([m, r]) => [m, r.dd]));
 }
 
-// month -> { dd (at 19 °C), days (heating days) }: enough to work out degree days at any indoor temperature.
+// month -> { dd (at 19 °C), days (heating days), mean (the month's mean temperature) }: enough to work out degree
+// days at any indoor temperature.
 export function heatingDays(days) {
   const out = new Map();
   for (const { date, mean } of days) {
     if (mean == null) continue;
     const month = date.slice(0, 7);
-    const r = out.get(month) ?? { dd: 0, days: 0 };
+    const r = out.get(month) ?? { dd: 0, days: 0, sum: 0, count: 0 };
+    r.sum += mean;
+    r.count += 1;
     if (mean < HEATING_LIMIT) {
       r.dd += INDOOR - mean;
       r.days += 1;
     }
     out.set(month, r);
   }
-  return out;
+  return new Map([...out].map(([m, { dd, days, sum, count }]) => [m, { dd, days, mean: sum / count }]));
 }
 
 // The indoor temperature heated to in a month: the latest entry from that month or before; months before the first
@@ -70,8 +73,8 @@ export async function searchPlaces(name, lang = "cs") {
 
 // Degree days for whole months in a range, cached per place on this device: past complete months do not
 // change, so only months not yet cached (and the latest, which may have been partial) are fetched.
-// Each month { dd, days }; the key changed when heating days were added, so older caches are fetched again.
-const cacheKey = (lat, lon) => `home-meters-dd2-${lat},${lon}`;
+// Each month { dd, days, mean }; the key changes with the shape, so older caches are fetched again.
+const cacheKey = (lat, lon) => `home-meters-dd3-${lat},${lon}`;
 const readCache = (key) => {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? {};
@@ -80,7 +83,7 @@ const readCache = (key) => {
   }
 };
 
-// month -> { dd, days }; degreeDaysAt turns it into degree days.
+// month -> { dd, days, mean }; degreeDaysAt turns it into degree days.
 export async function monthlyDegreeDays({ lat, lon }, from, to, today = new Date()) {
   const key = cacheKey(lat, lon);
   const cache = readCache(key);
@@ -98,7 +101,7 @@ export async function monthlyDegreeDays({ lat, lon }, from, to, today = new Date
     if (!response.ok) throw new Error(`Open-Meteo ${response.status}`);
     const data = await response.json();
     const days = data.daily.time.map((date, i) => ({ date, mean: data.daily.temperature_2m_mean[i] }));
-    for (const [m, r] of heatingDays(days)) if (missing.includes(m)) cache[m] = { dd: Math.round(r.dd * 10) / 10, days: r.days };
+    for (const [m, r] of heatingDays(days)) if (missing.includes(m)) cache[m] = { dd: Math.round(r.dd * 10) / 10, days: r.days, mean: Math.round(r.mean * 10) / 10 };
     try {
       localStorage.setItem(key, JSON.stringify(cache));
     } catch {}

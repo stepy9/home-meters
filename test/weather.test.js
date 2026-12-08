@@ -32,7 +32,7 @@ test("degree days follow the indoor temperature of each month", () => {
     { date: "2026-02-01", mean: 4 },
     { date: "2026-02-02", mean: 6 },
   ]);
-  assert.deepEqual(raw.get("2026-01"), { dd: 20, days: 1 });
+  assert.deepEqual(raw.get("2026-01"), { dd: 20, days: 1, mean: 7 });
   const indoor = [{ from: "2026-02", temp: 22 }, { from: "2025-10", temp: 21 }];
   assert.equal(indoorAt(indoor, "2025-01"), 21);
   assert.equal(indoorAt(indoor, "2026-01"), 21);
