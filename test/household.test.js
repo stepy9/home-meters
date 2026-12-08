@@ -45,7 +45,17 @@ test("price history steps with the price lists", () => {
   const h = priceHistory(s, "water", "2026-04");
   assert.deepEqual(h.months, ["2026-01", "2026-02", "2026-03", "2026-04"]);
   assert.deepEqual(h.unit, [100, 100, 110, 110]);
+  assert.deepEqual(h.water, [60, 60, 70, 70]);
+  assert.deepEqual(h.sewer, [40, 40, 40, 40]);
   assert.equal(h.unitNt, null);
+});
+
+test("price history keeps a month with the sewage charge only", () => {
+  const s = withPrice(emptyState(), "water", "2026-01", { unitSewer: 40 });
+  const h = priceHistory(s, "water", "2026-02");
+  assert.deepEqual(h.unit, [40, 40]);
+  assert.deepEqual(h.water, [null, null]);
+  assert.deepEqual(h.sewer, [40, 40]);
 });
 
 test("bills are kept and listed newest first", () => {

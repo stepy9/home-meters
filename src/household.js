@@ -132,7 +132,8 @@ export function benchmarks(state, month) {
 }
 
 // The unit price over time, month by month from the first price list: { months, unit: [..], unitNt: [..] }.
-// Electricity: the high and low tariff; gas per kWh; water and sewage together per m³.
+// Electricity: the high and low tariff; gas per kWh; water: unit is water and sewage together per m³, and each
+// of them on its own in water and sewer. A period with only one of them still counts it.
 export function priceHistory(state, commodity, to) {
   const all = Object.values(state.prices ?? {}).filter((p) => !p.deleted && state.suppliers[p.supplierId]?.commodity === commodity);
   if (!all.length) return null;
@@ -140,13 +141,21 @@ export function priceHistory(state, commodity, to) {
   const months = [];
   const unit = [];
   const unitNt = [];
+  const water = [];
+  const sewer = [];
   for (let m = from; m <= to; m = monthAdd(m, 1)) {
     const p = priceAt(state, commodity, m);
     months.push(m);
-    unit.push(p?.unit == null ? null : commodity === "water" ? p.unit + (p.unitSewer ?? 0) : p.unit);
+    if (commodity === "water") {
+      water.push(p?.unit ?? null);
+      sewer.push(p?.unitSewer ?? null);
+      unit.push(p?.unit == null && p?.unitSewer == null ? null : (p.unit ?? 0) + (p.unitSewer ?? 0));
+    } else unit.push(p?.unit ?? null);
     unitNt.push(p?.unitNt ?? null);
   }
-  return { months, unit, unitNt: unitNt.some((v) => v != null) ? unitNt : null };
+  const out = { months, unit, unitNt: unitNt.some((v) => v != null) ? unitNt : null };
+  if (commodity === "water") Object.assign(out, { water, sewer });
+  return out;
 }
 
 // Everything per month as CSV for Excel (Czech: semicolons and a decimal comma): readings, use and costs.
