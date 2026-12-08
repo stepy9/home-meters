@@ -6,6 +6,7 @@ import { getState, update } from "../store.js";
 import { bulkEnabled, setBulkEnabled } from "./bulk.js";
 import { reminderCalendar } from "../reminder.js";
 import { searchPlaces } from "../weather.js";
+import { currentMonth } from "./month-picker.js";
 import { csvExport } from "../household.js";
 import { reportYears } from "../report.js";
 import { printReport } from "./report.js";
@@ -187,10 +188,15 @@ export function renderSettings(view, rerender) {
       <h3 class="bulk-sub">${esc(t("indoorTitle"))}</h3>
       <p class="hint">${esc(t("indoorHint"))}</p>
       ${(state.config.indoor ?? []).map((e, i) => `<p class="weather-place">${esc(t("indoorFrom", { month: fmtMonth(e.from) }))}: <strong>${esc(String(e.temp).replace(".", lang === "cs" ? "," : "."))} °C</strong> <button type="button" class="mp-link" data-indoor-delete="${i}">${esc(t("delete"))}</button></p>`).join("")}
-      <form class="weather-search" id="indoor-add" novalidate>
-        <input type="month" id="indoor-from" aria-label="${esc(t("indoorMonth"))}" />
+      <form id="indoor-add" novalidate>
+        <div class="two-cols">
+          <select id="indoor-month" aria-label="${esc(t("month"))}">${t("monthsLong").map((name, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${i + 1 === Number(currentMonth().slice(5)) ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
+          <select id="indoor-year" aria-label="${esc(t("year"))}">${Array.from({ length: 15 }, (_, i) => Number(currentMonth().slice(0, 4)) - i).map((y) => `<option value="${y}">${y}</option>`).join("")}</select>
+        </div>
+        <div class="weather-search">
         <div class="meter-input"><input type="text" inputmode="decimal" id="indoor-temp" aria-label="${esc(t("indoorTemp"))}" placeholder="21" /><span class="unit">°C</span></div>
         <button type="submit" class="btn">${esc(t("indoorAdd"))}</button>
+        </div>
       </form>
     </section>
     </div>
@@ -257,7 +263,7 @@ export function renderSettings(view, rerender) {
   );
   view.querySelector("#indoor-add").addEventListener("submit", (event) => {
     event.preventDefault();
-    const from = view.querySelector("#indoor-from").value;
+    const from = `${view.querySelector("#indoor-year").value}-${view.querySelector("#indoor-month").value}`;
     const temp = parseNumber(view.querySelector("#indoor-temp").value);
     if (!/^\d{4}-\d{2}$/.test(from) || temp == null || Number.isNaN(temp) || temp < 10 || temp > 30) return toast(t("indoorInvalid"));
     update((s) => setConfig(s, { indoor: [...(s.config.indoor ?? []).filter((e) => e.from !== from), { from, temp }].sort((a, b) => a.from.localeCompare(b.from)) }));
