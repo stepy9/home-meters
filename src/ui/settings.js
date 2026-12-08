@@ -184,6 +184,14 @@ export function renderSettings(view, rerender) {
         <button type="submit" class="btn">${esc(t("weatherFind"))}</button>
       </form>
       <div id="weather-results"></div>
+      <h3 class="bulk-sub">${esc(t("indoorTitle"))}</h3>
+      <p class="hint">${esc(t("indoorHint"))}</p>
+      ${(state.config.indoor ?? []).map((e, i) => `<p class="weather-place">${esc(t("indoorFrom", { month: fmtMonth(e.from) }))}: <strong>${esc(String(e.temp).replace(".", lang === "cs" ? "," : "."))} °C</strong> <button type="button" class="mp-link" data-indoor-delete="${i}">${esc(t("delete"))}</button></p>`).join("")}
+      <form class="weather-search" id="indoor-add" novalidate>
+        <input type="month" id="indoor-from" aria-label="${esc(t("indoorMonth"))}" />
+        <div class="meter-input"><input type="text" inputmode="decimal" id="indoor-temp" aria-label="${esc(t("indoorTemp"))}" placeholder="21" /><span class="unit">°C</span></div>
+        <button type="submit" class="btn">${esc(t("indoorAdd"))}</button>
+      </form>
     </section>
     </div>
     <div class="settings-group" data-group="general" ${section === "general" ? "" : "hidden"}>
@@ -244,6 +252,16 @@ export function renderSettings(view, rerender) {
     });
   bindUpgrades(view, rerender);
   view.querySelector("#weather-clear")?.addEventListener("click", () => update((s) => setConfig(s, { location: null })));
+  view.querySelectorAll("[data-indoor-delete]").forEach((b) =>
+    b.addEventListener("click", () => update((s) => setConfig(s, { indoor: s.config.indoor.filter((_, i) => i !== Number(b.dataset.indoorDelete)) }))),
+  );
+  view.querySelector("#indoor-add").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const from = view.querySelector("#indoor-from").value;
+    const temp = parseNumber(view.querySelector("#indoor-temp").value);
+    if (!/^\d{4}-\d{2}$/.test(from) || temp == null || Number.isNaN(temp) || temp < 10 || temp > 30) return toast(t("indoorInvalid"));
+    update((s) => setConfig(s, { indoor: [...(s.config.indoor ?? []).filter((e) => e.from !== from), { from, temp }].sort((a, b) => a.from.localeCompare(b.from)) }));
+  });
   view.querySelector("#weather-search").addEventListener("submit", async (event) => {
     event.preventDefault();
     const query = view.querySelector("#weather-query").value.trim();

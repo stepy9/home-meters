@@ -14,7 +14,7 @@ import { upgradesOverviewHtml } from "./upgrades.js";
 import { drawHousehold, householdHtml } from "./household.js";
 import { bindBills, billsHtml } from "./bills.js";
 import { priceHistory } from "../household.js";
-import { monthlyDegreeDays, perDegreeDays } from "../weather.js";
+import { degreeDaysAt, monthlyDegreeDays, perDegreeDays } from "../weather.js";
 import { cardFull, cardHidden, cardOrder } from "./layout.js";
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Legend);
@@ -453,7 +453,7 @@ export function renderOverview(view) {
     else if (months.length) {
       loadWeather(location, months[0], months.at(-1), () => renderOverview(view));
       if (weather.data) {
-        consumption = perDegreeDays(consumption, weather.data);
+        consumption = perDegreeDays(consumption, degreeDaysAt(weather.data, state.config.indoor));
         weatherInCard = `<p class="hint chart-note">${esc(t("weatherHint", { place: location.name }))}</p>`;
       } else {
         weatherNote = `<p class="info-note">${esc(weather.error ? t("weatherError", { error: weather.error }) : t("weatherLoading"))}</p>`;
@@ -466,7 +466,7 @@ export function renderOverview(view) {
     const months = [...commodityConsumption(state, "gas").keys()].sort();
     if (months.length) {
       loadWeather(state.config.location, months[0], months.at(-1), () => renderOverview(view));
-      upgradeDd = weather.data;
+      upgradeDd = weather.data && degreeDaysAt(weather.data, state.config.indoor);
     }
   }
   const { years, table } = byYear(consumption);

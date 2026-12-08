@@ -34,6 +34,8 @@ export const defaultConfig = () => ({
   // Whether no advance is paid in the month a billing period ends with (the bill comes instead).
   billingSkipsAdvance: { electricity: false, gas: false, water: false },
   location: null,
+  // The temperature the house is heated to, from a month on: [{ from: "YYYY-MM", temp }]; empty takes 19 °C.
+  indoor: [],
   // The house, for use per m² and per person: { area (m², heated), people, children (of them under six) }.
   house: { area: null, people: null, children: null },
   // A yearly goal per commodity: use (gas in m³) and costs, each null when not set.
@@ -123,6 +125,12 @@ export function normalizeState(raw) {
   if (c.currency in CURRENCIES) state.config.currency = c.currency;
   // The place whose weather gas is compared against: a name and coordinates.
   if (c.location && isNumber(c.location.lat) && isNumber(c.location.lon)) state.config.location = { name: text(c.location.name, 120), lat: c.location.lat, lon: c.location.lon };
+  if (Array.isArray(c.indoor))
+    state.config.indoor = c.indoor
+      .filter((e) => e && /^d{4}-d{2}$/.test(e.from) && isNumber(e.temp) && e.temp >= 10 && e.temp <= 30)
+      .map((e) => ({ from: e.from, temp: e.temp }))
+      .sort((a, b) => a.from.localeCompare(b.from))
+      .slice(0, 50);
   for (const k of SUPPLIED) if (Number.isInteger(c.billingEnd?.[k]) && c.billingEnd[k] >= 1 && c.billingEnd[k] <= 12) state.config.billingEnd[k] = c.billingEnd[k];
   for (const k of SUPPLIED) if (BILLING_MONTHS.includes(c.billingMonths?.[k])) state.config.billingMonths[k] = c.billingMonths[k];
   for (const k of SUPPLIED) if (typeof c.billingSkipsAdvance?.[k] === "boolean") state.config.billingSkipsAdvance[k] = c.billingSkipsAdvance[k];

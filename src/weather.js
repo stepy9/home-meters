@@ -1,6 +1,8 @@
 // Gas use against the weather: heating degree days per month from daily mean temperatures (Open-Meteo, free and
 // without a key), so a mild winter does not look like saving. Degree days (denostupně) the Czech way: over days
-// with a mean below 13 °C, the sum of 19 °C minus the day's mean.
+// with a mean below 13 °C, the sum of 19 °C minus the day's mean. When the house is heated to a set temperature
+// (config.indoor, which may change over time), that temperature replaces 19 °C: heat loss follows the difference
+// between inside and outside, so heating to 22 °C instead of 21 °C is not mistaken for a worse house.
 import { monthAdd } from "./data.js";
 
 export const INDOOR = 19;
@@ -10,12 +12,39 @@ export const MIN_DEGREE_DAYS = 60;
 
 // month -> degree days, from daily means [{ date: "YYYY-MM-DD", mean }].
 export function degreeDays(days) {
+  return new Map([...heatingDays(days)].map(([m, r]) => [m, r.dd]));
+}
+
+// month -> { dd (at 19 °C), days (heating days) }: enough to work out degree days at any indoor temperature.
+export function heatingDays(days) {
   const out = new Map();
   for (const { date, mean } of days) {
     if (mean == null) continue;
     const month = date.slice(0, 7);
-    out.set(month, (out.get(month) ?? 0) + (mean < HEATING_LIMIT ? INDOOR - mean : 0));
+    const r = out.get(month) ?? { dd: 0, days: 0 };
+    if (mean < HEATING_LIMIT) {
+      r.dd += INDOOR - mean;
+      r.days += 1;
+    }
+    out.set(month, r);
   }
+  return out;
+}
+
+// The indoor temperature heated to in a month: the latest entry from that month or before; months before the first
+// entry take the first one, and with no entries the standard 19 °C.
+export function indoorAt(indoor, month) {
+  const list = [...(indoor ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+  if (!list.length) return INDOOR;
+  let temp = list[0].temp;
+  for (const e of list) if (e.from <= month) temp = e.temp;
+  return temp;
+}
+
+// month -> degree days at the indoor temperature of each month, from { dd, days } per month.
+export function degreeDaysAt(raw, indoor) {
+  const out = new Map();
+  for (const [month, r] of raw ?? []) out.set(month, Math.max(0, r.dd + (indoorAt(indoor, month) - INDOOR) * r.days));
   return out;
 }
 
@@ -41,7 +70,8 @@ export async function searchPlaces(name, lang = "cs") {
 
 // Degree days for whole months in a range, cached per place on this device: past complete months do not
 // change, so only months not yet cached (and the latest, which may have been partial) are fetched.
-const cacheKey = (lat, lon) => `home-meters-dd-${lat},${lon}`;
+// Each month { dd, days }; the key changed when heating days were added, so older caches are fetched again.
+const cacheKey = (lat, lon) => `home-meters-dd2-${lat},${lon}`;
 const readCache = (key) => {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? {};
@@ -50,6 +80,7 @@ const readCache = (key) => {
   }
 };
 
+// month -> { dd, days }; degreeDaysAt turns it into degree days.
 export async function monthlyDegreeDays({ lat, lon }, from, to, today = new Date()) {
   const key = cacheKey(lat, lon);
   const cache = readCache(key);
@@ -67,7 +98,7 @@ export async function monthlyDegreeDays({ lat, lon }, from, to, today = new Date
     if (!response.ok) throw new Error(`Open-Meteo ${response.status}`);
     const data = await response.json();
     const days = data.daily.time.map((date, i) => ({ date, mean: data.daily.temperature_2m_mean[i] }));
-    for (const [m, d] of degreeDays(days)) if (missing.includes(m)) cache[m] = Math.round(d * 10) / 10;
+    for (const [m, r] of heatingDays(days)) if (missing.includes(m)) cache[m] = { dd: Math.round(r.dd * 10) / 10, days: r.days };
     try {
       localStorage.setItem(key, JSON.stringify(cache));
     } catch {}
