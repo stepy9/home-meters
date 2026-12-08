@@ -488,7 +488,12 @@ function signatureChart(canvas, list, state) {
     const x0 = Math.min(...heat) - 1;
     const x1 = s.balance != null && s.balance > Math.max(...heat) && s.balance < 25 ? s.balance : Math.max(...heat) + 1;
     return [
-      { type: "scatter", label: seasonLabel(s.season), data: s.points.map((p) => ({ x: p.temp, y: p.perDay * k, month: p.month })), backgroundColor: color, borderColor: color, pointRadius: i === 0 ? 5 : 4 },
+      { type: "scatter", label: seasonLabel(s.season), data: s.points.map((p) => ({ x: p.temp, y: p.perDay * k, month: p.month })),
+        // Months the line runs through are filled; warmer ones, shown only for orientation, are hollow.
+        backgroundColor: s.points.map((p) => (p.temp < SIGNATURE_LIMIT ? color : "transparent")),
+        borderColor: color,
+        borderWidth: 2,
+        pointRadius: i === 0 ? 5 : 4 },
       { type: "line", label: "", data: [x0, x1].map((x) => ({ x, y: (s.fit.a + s.fit.b * x) * k })), borderColor: color, borderWidth: i === 0 ? 2.5 : 1.5, borderDash: i >= 2 ? [6, 4] : [], pointRadius: 0, tension: 0 },
     ];
   });
