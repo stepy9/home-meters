@@ -18,10 +18,13 @@ export function infoBody(text) {
   return `<span class="tile-info-intro">${esc(intro)}</span>${rows.length ? `<span class="tile-info-table">${rows.join("")}</span>` : ""}${notes.join("")}`;
 }
 
+// The ⓘ drawn, so the i sits exactly in the middle of its circle whatever the font.
+const INFO_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="4.8" r="1.05" fill="currentColor"/><path d="M8 7.3v4.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+
 // The ⓘ itself; opensRight when it sits at the left of the card (beside a field's label), so the panel stays inside.
 export const infoTip = (text, { opensRight = false } = {}) =>
   text
-    ? `<span class="tile-info${opensRight ? " opens-right" : ""}" tabindex="0" role="button" aria-label="${esc(`${t("infoOpen")}: ${String(text).replace(/\n/g, " ")}`)}">i<span class="tile-info-text" role="tooltip">${infoBody(text)}</span></span>`
+    ? `<span class="tile-info${opensRight ? " opens-right" : ""}" tabindex="0" role="button" aria-label="${esc(`${t("infoOpen")}: ${String(text).replace(/\n/g, " ")}`)}">${INFO_ICON}<span class="tile-info-text" role="tooltip">${infoBody(text)}</span></span>`
     : "";
 
 // A heading with its ⓘ at the right, in the card's top right corner.
