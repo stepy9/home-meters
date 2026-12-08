@@ -1,4 +1,4 @@
-import { METERS, deleteReading, monthAdd, readingAt, readingBefore, readingsOf, setReading, usedBetween } from "../data.js";
+import { METERS, deleteReading, monthAdd, readingAt, readingBefore, readingDateOk, readingsOf, setReading, usedBetween } from "../data.js";
 import { checkReading } from "../anomalies.js";
 import { fmt, fmtMonth, fmtMonthLong, t, unitLabel } from "../i18n.js";
 import { getState, update } from "../store.js";
@@ -22,6 +22,24 @@ let month = defaultMonth();
 export const setEntryMonth = (next) => (month = next);
 
 const activeMeters = (state) => METERS.filter((m) => state.config.active[m.id]);
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// The days a month's reading may have been taken on: its own days and the first twenty of the month after.
+function readingDays(month) {
+  const out = [];
+  const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1);
+  for (let date = iso(d); readingDateOk(month, date); d.setDate(d.getDate() + 1), date = iso(d)) out.push(date);
+  return out;
+}
+// The day shown for a month: the one saved, else today when today could be it, else the month's end.
+function readingDay(state, meters) {
+  const saved = meters.map((m) => readingAt(state, m.id, month)?.date).find(Boolean);
+  if (saved) return saved;
+  if (meters.some((m) => readingAt(state, m.id, month))) return "";
+  const today = iso(new Date());
+  return readingDateOk(month, today) ? today : "";
+}
+const dayLabel = (date) => `${Number(date.slice(8))}. ${Number(date.slice(5, 7))}. ${date.slice(0, 4)}`;
 
 function meterCard(state, meter) {
   const current = readingAt(state, meter.id, month);
@@ -107,6 +125,12 @@ export function renderEntry(view) {
         <span class="field">${esc(t("month"))}</span>
         ${monthPickerHtml(month, marked)}
         <p class="hint">${esc(t("entryHint"))}</p>
+        <label class="field" for="reading-date">${esc(t("readingDate"))}</label>
+        <select id="reading-date">${(() => {
+          const day = readingDay(state, meters);
+          return [`<option value="" ${day ? "" : "selected"}>${esc(t("readingDateEnd"))}</option>`, ...readingDays(month).map((d) => `<option value="${d}" ${d === day ? "selected" : ""}>${esc(dayLabel(d))}</option>`)].join("");
+        })()}</select>
+        <p class="hint">${esc(t("readingDateHint"))}</p>
       </section>
       ${meters.map((m) => meterCard(state, m)).join("")}
       <div class="form-actions">
@@ -136,7 +160,8 @@ export function renderEntry(view) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     document.activeElement?.blur();
-    const readings = [...form.querySelectorAll("[data-meter]")].map(cardReading).filter((r) => r.value != null);
+    const date = form.querySelector("#reading-date").value || undefined;
+    const readings = [...form.querySelectorAll("[data-meter]")].map(cardReading).filter((r) => r.value != null).map((r) => ({ ...r, date }));
     if (!readings.length) return toast(t("nothingToSave"));
     if (submit.disabled || readings.some((r) => Number.isNaN(r.value) || Number.isNaN(r.oldFinal) || Number.isNaN(r.newStart))) return;
     update((s) => readings.reduce((acc, r) => setReading(acc, r), s));

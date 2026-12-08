@@ -156,3 +156,31 @@ test("events: cleaned on loading, and months away left out", async () => {
   const used = new Map([["2025-11", { total: 1 }], ["2025-12", { total: 2 }]]);
   assert.deepEqual([...withoutAway(s, used).keys()], ["2025-11"]);
 });
+
+test("readings with a date: use spread by day into calendar months, only months fully covered", () => {
+  let s = emptyState();
+  // Read on 3 Nov (for October), 3 Dec (for November) and 2 Jan (for December).
+  for (const [month, value, date] of [["2025-10", 0, "2025-11-03"], ["2025-11", 300, "2025-12-03"], ["2025-12", 610, "2026-01-02"]])
+    s = setReading(s, { meter: "gas", month, value, date });
+  const used = meterConsumption(s, "gas");
+  // 10 a day from 3 Nov to 3 Dec, then 310 over 30 days.
+  assert.deepEqual([...used.keys()], ["2025-12"]);
+  assert.ok(Math.abs(used.get("2025-12").value - (3 * 10 + 28 * (310 / 30))) < 1e-9);
+  assert.equal(used.get("2025-12").estimated, false);
+  // November is covered only from the 4th: no value. A reading at the end of September (no date) fills it.
+  s = setReading(s, { meter: "gas", month: "2025-09", value: -30 });
+  const all = meterConsumption(s, "gas");
+  // 27 days at 10 a day, and 1–3 November from the 30 used over 34 days since the end of September.
+  assert.ok(Math.abs(all.get("2025-11").value - (270 + (30 * 3) / 34)) < 1e-9);
+  assert.equal(all.get("2025-10").estimated, false);
+});
+
+test("a reading's date must fall in its month or early in the next, and unknown fields are kept", () => {
+  const s = setReading(emptyState(), { meter: "gas", month: "2025-11", value: 1, date: "2025-12-25" });
+  assert.equal(s.readings["gas|2025-11"].date, undefined);
+  const raw = JSON.parse(JSON.stringify(setReading(emptyState(), { meter: "gas", month: "2025-11", value: 1, date: "2025-12-03" })));
+  raw.readings["gas|2025-11"].photo = "x";
+  const loaded = normalizeState(raw);
+  assert.equal(loaded.readings["gas|2025-11"].date, "2025-12-03");
+  assert.equal(loaded.readings["gas|2025-11"].photo, "x");
+});

@@ -54,6 +54,8 @@ export const defaultConfig = () => ({
 export const emptyState = () => ({ version: DATA_VERSION, readings: {}, suppliers: {}, prices: {}, offers: {}, upgrades: {}, bills: {}, config: defaultConfig() });
 
 export const readingKey = (meter, month) => `${meter}|${month}`;
+// What setReading writes; anything else on a reading comes from a newer version.
+const READING_FIELDS = new Set(["meter", "month", "value", "updatedAt", "oldFinal", "newStart", "date", "deleted"]);
 
 // Months as "YYYY-MM".
 const monthIndex = (month) => {
@@ -76,7 +78,12 @@ export function normalizeState(raw) {
     if (!r || !meterById(r.meter) || !isMonth(r.month) || key !== readingKey(r.meter, r.month)) continue;
     const updatedAt = isNumber(r.updatedAt) ? r.updatedAt : 0;
     if (r.deleted) state.readings[key] = { meter: r.meter, month: r.month, deleted: true, updatedAt };
-    else if (isNumber(r.value)) state.readings[key] = setReading(emptyState(), r, updatedAt).readings[key];
+    else if (isNumber(r.value)) {
+      const reading = setReading(emptyState(), r, updatedAt).readings[key];
+      // Fields a newer version added are kept, so an older one syncing does not drop them.
+      for (const [k, v] of Object.entries(r)) if (!(k in reading) && !READING_FIELDS.has(k) && v !== undefined) reading[k] = v;
+      state.readings[key] = reading;
+    }
   }
   for (const [id, r] of Object.entries(raw.suppliers ?? {})) {
     if (!r || r.id !== id) continue;
@@ -187,8 +194,13 @@ export function stateText(state) {
   return JSON.stringify({ version: DATA_VERSION, readings, suppliers: sorted(state.suppliers), prices: sorted(state.prices), offers: sorted(state.offers), upgrades: sorted(state.upgrades), bills: sorted(state.bills), config: state.config }, null, 1);
 }
 
-export function setReading(state, { meter, month, value, oldFinal, newStart }, now = Date.now()) {
+// date: the day the meter was read, optional; without it the reading is the state at the end of its month. It may
+// fall from the month's first day to the 20th of the month after (read early in December for November).
+export const readingDateOk = (month, date) => isDate(date) && date >= `${month}-01` && date <= `${monthAdd(month, 1)}-20`;
+
+export function setReading(state, { meter, month, value, oldFinal, newStart, date }, now = Date.now()) {
   const reading = { meter, month, value, updatedAt: now };
+  if (readingDateOk(month, date)) reading.date = date;
   if (isNumber(oldFinal)) Object.assign(reading, { oldFinal, newStart: isNumber(newStart) ? newStart : 0 });
   return { ...state, readings: { ...state.readings, [readingKey(meter, month)]: reading } };
 }
@@ -225,16 +237,54 @@ export const readingBefore = (state, meter, month) => readingsOf(state, meter).f
 // plus what the new one ran from its starting state.
 export const usedBetween = (prev, cur) => (isNumber(cur.oldFinal) ? cur.oldFinal - prev.value + (cur.value - cur.newStart) : cur.value - prev.value);
 
+// Days since 1970 for "YYYY-MM-DD", and a month's last day.
+const dayNumber = (date) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 864e5;
+const lastDayOf = (month) => `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate()).padStart(2, "0")}`;
+// A use spread over more days than this is a share of a gap, so estimated.
+const ESTIMATED_DAYS = 45;
+
 // month -> { value, estimated }, estimated when it is a share of a gap between readings.
+// Readings without a date are the state at the end of their month: a gap between two of them is shared evenly by
+// month. With a date on either, the use between them is spread by day over the calendar months it covers, and a
+// month gets a value only once readings cover all its days.
 export function meterConsumption(state, meter) {
-  const out = new Map();
+  const months = new Map();
+  const add = (month, value, days, estimated) => {
+    const m = months.get(month) ?? { value: 0, days: 0, estimated: false };
+    m.value += value;
+    m.days += days;
+    m.estimated ||= estimated;
+    months.set(month, m);
+  };
   const readings = readingsOf(state, meter);
   for (let i = 1; i < readings.length; i++) {
     const prev = readings[i - 1];
     const cur = readings[i];
-    const gap = monthDiff(prev.month, cur.month);
-    const share = usedBetween(prev, cur) / gap;
-    for (let k = 1; k <= gap; k++) out.set(monthAdd(prev.month, k), { value: share, estimated: gap > 1 });
+    const used = usedBetween(prev, cur);
+    const d0 = dayNumber(prev.date ?? lastDayOf(prev.month));
+    const d1 = dayNumber(cur.date ?? lastDayOf(cur.month));
+    if ((!prev.date && !cur.date) || d1 <= d0) {
+      const gap = monthDiff(prev.month, cur.month);
+      for (let k = 1; k <= gap; k++) {
+        const m = monthAdd(prev.month, k);
+        add(m, used / gap, Infinity, gap > 1);
+      }
+      continue;
+    }
+    // Day d counts from the end of day d0 to the end of day d1: each month's share is the days it has in (d0, d1].
+    const perDay = used / (d1 - d0);
+    const estimated = d1 - d0 > ESTIMATED_DAYS;
+    const startMonth = (prev.date ?? lastDayOf(prev.month)).slice(0, 7);
+    for (let m = startMonth; dayNumber(`${m}-01`) <= d1; m = monthAdd(m, 1)) {
+      const from = Math.max(d0, dayNumber(`${m}-01`) - 1);
+      const to = Math.min(d1, dayNumber(lastDayOf(m)));
+      if (to > from) add(m, perDay * (to - from), to - from, estimated);
+    }
+  }
+  const out = new Map();
+  for (const [month, m] of [...months].sort(([a], [b]) => a.localeCompare(b))) {
+    const full = Number(lastDayOf(month).slice(8));
+    if (m.days >= full - 1e-9) out.set(month, { value: m.value, estimated: m.estimated });
   }
   return out;
 }
